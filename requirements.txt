@@ -1,0 +1,3 @@
+# No mandatory pip dependencies.
+# Optional: install ComfyUI-GGUF into custom_nodes for .gguf models:
+#   https://github.com/city96/ComfyUI-GGUF
