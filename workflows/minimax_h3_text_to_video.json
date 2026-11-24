@@ -1,0 +1,776 @@
+{
+  "id": "4fd5f88b-a4ba-41c7-93e2-81861e40c99e",
+  "revision": 0,
+  "last_node_id": 12,
+  "last_link_id": 17,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        520,
+        330
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "widgets_values": [
+        "## MiniMax H3 — text to video with audio\n\nThis pack streams the **DiT, Qwen3-VL text encoder, video VAE and audio VAE** by layer. No separate WeeLLM or WeeLLM-Enhanced install is required.\n\n1. Put the four H3 files in the folders shown in the README.\n2. Describe the shots, camera motion and native audio (dialogue, SFX, music) in the prompt.\n3. Base defaults are 1344x768, 124 frames (~5.2 s), 20 steps and no LoRA. For the 8-step turbo LoRA, select it in the WeeLLM pipeline and set BasicScheduler steps to 8. The 4-step LoRA is for 768p and needs 4 steps.\n4. Defaults target a free Colab T4: 14336 MB VRAM and 7168 MB host RAM. The `65,20,10,5` split is DiT / text encoder / video VAE / audio VAE.\n\nThe sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps before SaveVideo."
+      ],
+      "widgets_values_named": {
+        "text": "## MiniMax H3 — text to video with audio\n\nThis pack streams the **DiT, Qwen3-VL text encoder, video VAE and audio VAE** by layer. No separate WeeLLM or WeeLLM-Enhanced install is required.\n\n1. Put the four H3 files in the folders shown in the README.\n2. Describe the shots, camera motion and native audio (dialogue, SFX, music) in the prompt.\n3. Base defaults are 1344x768, 124 frames (~5.2 s), 20 steps and no LoRA. For the 8-step turbo LoRA, select it in the WeeLLM pipeline and set BasicScheduler steps to 8. The 4-step LoRA is for 768p and needs 4 steps.\n4. Defaults target a free Colab T4: 14336 MB VRAM and 7168 MB host RAM. The `65,20,10,5` split is DiT / text encoder / video VAE / audio VAE.\n\nThe sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps before SaveVideo."
+      },
+      "title": "WeeLLM MiniMax H3"
+    },
+    {
+      "id": 2,
+      "type": "WeeLLMMiniMaxH3Pipeline",
+      "pos": [
+        40,
+        850
+      ],
+      "size": [
+        610,
+        620
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            1,
+            7
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            2
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "video_vae",
+          "type": "VAE",
+          "links": [
+            3,
+            12
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "audio_vae",
+          "type": "VAE",
+          "links": [
+            14
+          ],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WeeLLMMiniMaxH3Pipeline"
+      },
+      "widgets_values": [
+        "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_video_vae_int8_convrot.safetensors",
+        "minimax_h3_audio_vae_fp32.safetensors",
+        "fp16",
+        14336,
+        7168,
+        true,
+        true,
+        false,
+        "None",
+        1.0,
+        0.0,
+        "65,20,10,5"
+      ],
+      "widgets_values_named": {
+        "dit_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "video_vae_name": "minimax_h3_video_vae_int8_convrot.safetensors",
+        "audio_vae_name": "minimax_h3_audio_vae_fp32.safetensors",
+        "weight_dtype": "fp16",
+        "vram_budget_mb": 14336,
+        "ram_budget_mb": 7168,
+        "prefetch": true,
+        "pin_small_modules": true,
+        "verbose": false,
+        "lora_name": "None",
+        "lora_strength": 1.0,
+        "lora_strength_clip": 0.0,
+        "budget_split": "65,20,10,5"
+      },
+      "title": "WeeLLM MiniMax H3 Pipeline"
+    },
+    {
+      "id": 3,
+      "type": "MiniMaxH3ImageToVideo",
+      "pos": [
+        720,
+        760
+      ],
+      "size": [
+        500,
+        300
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 3
+        },
+        {
+          "name": "first_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "last_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            5
+          ],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MiniMaxH3ImageToVideo"
+      },
+      "widgets_values": [
+        "Cinematic live-action shot of a lone traveler crossing a rain-soaked rooftop at blue hour, distant neon skyline, fog between the towers, slow dolly-in, realistic fabric movement and wet reflections, shallow depth of field, restrained film grain. Audio: wind, soft footsteps on the metal roof, distant thunder and a low atmospheric synth pulse.",
+        1344,
+        768,
+        124
+      ],
+      "widgets_values_named": {
+        "prompt": "Cinematic live-action shot of a lone traveler crossing a rain-soaked rooftop at blue hour, distant neon skyline, fog between the towers, slow dolly-in, realistic fabric movement and wet reflections, shallow depth of field, restrained film grain. Audio: wind, soft footsteps on the metal roof, distant thunder and a low atmospheric synth pulse.",
+        "width": 1344,
+        "height": 768,
+        "length": 124
+      },
+      "title": "H3 prompt + AV latent"
+    },
+    {
+      "id": 4,
+      "type": "BasicGuider",
+      "pos": [
+        1280,
+        720
+      ],
+      "size": [
+        300,
+        100
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "GUIDER",
+          "type": "GUIDER",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BasicGuider"
+      }
+    },
+    {
+      "id": 5,
+      "type": "BasicScheduler",
+      "pos": [
+        1280,
+        860
+      ],
+      "size": [
+        300,
+        110
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SIGMAS",
+          "type": "SIGMAS",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BasicScheduler"
+      },
+      "widgets_values": [
+        "simple",
+        20,
+        1.0
+      ],
+      "widgets_values_named": {
+        "scheduler": "simple",
+        "steps": 20,
+        "denoise": 1.0
+      }
+    },
+    {
+      "id": 6,
+      "type": "KSamplerSelect",
+      "pos": [
+        1280,
+        1010
+      ],
+      "size": [
+        300,
+        82
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            9
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSamplerSelect"
+      },
+      "widgets_values": [
+        "res_multistep"
+      ],
+      "widgets_values_named": {
+        "sampler_name": "res_multistep"
+      }
+    },
+    {
+      "id": 7,
+      "type": "RandomNoise",
+      "pos": [
+        1280,
+        1130
+      ],
+      "size": [
+        300,
+        82
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "NOISE",
+          "type": "NOISE",
+          "links": [
+            10
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RandomNoise"
+      },
+      "widgets_values": [
+        757358688076805,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "noise_seed": 757358688076805,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 8,
+      "type": "SamplerCustomAdvanced",
+      "pos": [
+        1640,
+        720
+      ],
+      "size": [
+        360,
+        260
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noise",
+          "type": "NOISE",
+          "link": 10
+        },
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "link": 6
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 9
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 8
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": [
+            11,
+            13
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SamplerCustomAdvanced"
+      },
+      "title": "Joint video + audio sampling"
+    },
+    {
+      "id": 9,
+      "type": "VAEDecode",
+      "pos": [
+        2060,
+        680
+      ],
+      "size": [
+        240,
+        80
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 11
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            15
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 10,
+      "type": "VAEDecodeAudio",
+      "pos": [
+        2060,
+        800
+      ],
+      "size": [
+        240,
+        80
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 13
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 14
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            16
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecodeAudio"
+      }
+    },
+    {
+      "id": 11,
+      "type": "CreateVideo",
+      "pos": [
+        2360,
+        680
+      ],
+      "size": [
+        320,
+        180
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 15
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 16,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            17
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        24,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ],
+      "widgets_values_named": {
+        "fps": 24,
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "chroma_subsampling": "auto",
+        "codec": "none"
+      }
+    },
+    {
+      "id": 12,
+      "type": "SaveVideo",
+      "pos": [
+        2740,
+        680
+      ],
+      "size": [
+        520,
+        300
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 17
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": null,
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "widgets_values": [
+        "video/MiniMax_H3_WeeLLM_T2V",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "video/MiniMax_H3_WeeLLM_T2V",
+        "format": "auto",
+        "codec": "auto"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      4,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      2,
+      1,
+      3,
+      0,
+      "CLIP"
+    ],
+    [
+      3,
+      2,
+      2,
+      3,
+      1,
+      "VAE"
+    ],
+    [
+      4,
+      3,
+      0,
+      4,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      5,
+      3,
+      1,
+      8,
+      4,
+      "LATENT"
+    ],
+    [
+      6,
+      4,
+      0,
+      8,
+      1,
+      "GUIDER"
+    ],
+    [
+      7,
+      2,
+      0,
+      5,
+      0,
+      "MODEL"
+    ],
+    [
+      8,
+      5,
+      0,
+      8,
+      3,
+      "SIGMAS"
+    ],
+    [
+      9,
+      6,
+      0,
+      8,
+      2,
+      "SAMPLER"
+    ],
+    [
+      10,
+      7,
+      0,
+      8,
+      0,
+      "NOISE"
+    ],
+    [
+      11,
+      8,
+      0,
+      9,
+      0,
+      "LATENT"
+    ],
+    [
+      12,
+      2,
+      2,
+      9,
+      1,
+      "VAE"
+    ],
+    [
+      13,
+      8,
+      0,
+      10,
+      0,
+      "LATENT"
+    ],
+    [
+      14,
+      2,
+      3,
+      10,
+      1,
+      "VAE"
+    ],
+    [
+      15,
+      9,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      16,
+      10,
+      0,
+      11,
+      1,
+      "AUDIO"
+    ],
+    [
+      17,
+      11,
+      0,
+      12,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "WeeLLM streamed H3 components",
+      "bounding": [
+        20,
+        820,
+        640,
+        660
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Conditioning and sampling",
+      "bounding": [
+        700,
+        690,
+        1320,
+        570
+      ],
+      "color": "#8e5f9e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Decode AV and save",
+      "bounding": [
+        2040,
+        650,
+        1240,
+        360
+      ],
+      "color": "#a65d3f",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

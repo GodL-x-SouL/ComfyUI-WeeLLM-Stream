@@ -23,6 +23,7 @@ import contextlib
 import logging
 import queue
 import threading
+import weakref
 
 import torch
 
@@ -33,14 +34,13 @@ import comfy.utils
 LOG = logging.getLogger("weellm.stream")
 
 _BLOCK_CONTAINERS = (torch.nn.ModuleList, torch.nn.ModuleDict)
-_ALL_CONTAINERS = _BLOCK_CONTAINERS + (torch.nn.Sequential,)
 _SD_PREFIXES = ("model.diffusion_model.", "diffusion_model.", "model.")
 
 
 class StreamUnit:
     __slots__ = (
         "name", "module", "param_keys", "nbytes", "is_block", "pinned",
-        "state", "event", "done", "cpu_kind",
+        "state", "event", "done", "cpu_kind", "quant_snapshot", "quant_file",
     )
 
     def __init__(self, name, module, is_block):
@@ -58,17 +58,42 @@ class StreamUnit:
         self.event = None
         self.done = None
         self.cpu_kind = "none"
+        self.quant_snapshot = None
+        self.quant_file = False
+
+
+def _has_block_container(module, _depth=0):
+    if _depth > 64:
+        return False
+    if isinstance(module, _BLOCK_CONTAINERS) and len(module) > 0:
+        return True
+    for _, child in module.named_children():
+        if _has_block_container(child, _depth + 1):
+            return True
+    return False
 
 
 def _collect_units(prefix, module, is_block, out):
-    if isinstance(module, _ALL_CONTAINERS):
-        children = list(module.named_children())
-        if children:
-            expand_as_block = is_block or isinstance(module, _BLOCK_CONTAINERS)
-            for child_name, child in children:
-                child_prefix = f"{prefix}.{child_name}" if prefix else child_name
-                _collect_units(child_prefix, child, expand_as_block, out)
-            return
+    """Split a model into loadable units at every repeated block container.
+
+    A text encoder nests ``layers`` under several wrappers and a VAE nests
+    ``blocks``/``down``/``ups`` inside its encoder and decoder, so only
+    looking at top-level containers would make one multi-gigabyte unit.
+    """
+    if isinstance(module, _BLOCK_CONTAINERS) and len(module) > 0:
+        for child_name, child in module.named_children():
+            child_prefix = f"{prefix}.{child_name}" if prefix else child_name
+            _collect_units(child_prefix, child, True, out)
+        return
+    children = list(module.named_children())
+    if not children:
+        out.append(StreamUnit(prefix, module, is_block))
+        return
+    if any(_has_block_container(child) for _, child in children):
+        for child_name, child in children:
+            child_prefix = f"{prefix}.{child_name}" if prefix else child_name
+            _collect_units(child_prefix, child, is_block, out)
+        return
     out.append(StreamUnit(prefix, module, is_block))
 
 
@@ -77,8 +102,7 @@ def _is_cuda(device):
 
 
 def _is_quantized(tensor):
-    data = getattr(tensor, "data", tensor)
-    return type(data).__name__ == "QuantizedTensor"
+    return type(tensor).__name__ == "QuantizedTensor"
 
 
 def _has_quantized_modules(module):
@@ -97,6 +121,66 @@ def _model_and_prefix(model):
     if diffusion_model is not None:
         return diffusion_model, "diffusion_model"
     return model, ""
+
+
+def _module_on_device(module, device):
+    for tensor in list(module.parameters(recurse=True)) + list(module.buffers(recurse=True)):
+        if tensor.device == device:
+            return True
+    return False
+
+
+def _move_module_to_device(module, device):
+    for child in module.children():
+        _move_module_to_device(child, device)
+    parameters = list(module._parameters.items())
+    if any(_is_quantized(param) for _, param in parameters):
+        for name, param in parameters:
+            if param is None or param.device == device:
+                continue
+            moved = param.to(device=device)
+            module.register_parameter(
+                name, torch.nn.Parameter(moved, requires_grad=param.requires_grad),
+            )
+        for name, buf in module._buffers.items():
+            if buf is not None and buf.device != device:
+                module._buffers[name] = buf.to(device=device)
+        return
+    module._apply(lambda tensor: tensor.to(device=device), recurse=False)
+
+
+_RUNTIMES = weakref.WeakSet()
+_MALLOC_GRAPH_STATE = threading.local()
+_MALLOC_GRAPH_GUARD_LOCK = threading.Lock()
+
+
+def _install_malloc_graph_guard():
+    import comfy.model_prefetch as model_prefetch
+
+    with _MALLOC_GRAPH_GUARD_LOCK:
+        current = model_prefetch.malloc_graph_enabled
+        if getattr(current, "_weellm_stream_guard", False):
+            return
+        original = current
+
+        def guarded(device):
+            if getattr(_MALLOC_GRAPH_STATE, "suppressed", 0):
+                return False
+            return original(device)
+
+        guarded._weellm_stream_guard = True
+        model_prefetch.malloc_graph_enabled = guarded
+
+
+@contextlib.contextmanager
+def _without_native_malloc_graph():
+    _install_malloc_graph_guard()
+    depth = getattr(_MALLOC_GRAPH_STATE, "suppressed", 0)
+    _MALLOC_GRAPH_STATE.suppressed = depth + 1
+    try:
+        yield
+    finally:
+        _MALLOC_GRAPH_STATE.suppressed = depth
 
 
 class StreamRuntime:
@@ -125,6 +209,7 @@ class StreamRuntime:
         self._cpu_heap_bytes = 0
         self._cpu_file_bytes = 0
         self._sd_index = None
+        self._source_storages = None
         self._ram_warned = False
         self._current_name = None
         self._synced_uuid = None
@@ -137,6 +222,7 @@ class StreamRuntime:
         self._stream = None
         self._hooks = []
         self._installed = False
+        _RUNTIMES.add(self)
 
     @property
     def installed(self):
@@ -183,8 +269,11 @@ class StreamRuntime:
         self._units_by_name = {u.name: u for u in units}
         self._by_module = {id(u.module): u for u in units}
 
+        self._eject_resident()
+        self._snapshot_quantized()
         self._slim_to_source()
         pinned_bytes = self._select_pins()
+        self._install_forward_guard()
         self._install_hooks()
         if _is_cuda(device):
             self._stream = torch.cuda.Stream(device=device)
@@ -206,6 +295,105 @@ class StreamRuntime:
             pinned_bytes / 2**20, self.prefetch, device,
         )
 
+    def _eject_resident(self):
+        """Free weights that a native loader already placed on the GPU.
+
+        Generic CLIP/VAE nodes receive a fully loaded model; moving it to the
+        offload device first means its first forward is streamed like every
+        later one instead of leaving unseen GBs resident.
+        """
+        if not _is_cuda(self.device):
+            return
+        for unit in self.units:
+            if _module_on_device(unit.module, self.device):
+                _move_module_to_device(unit.module, self.offload_device)
+        model = self.patcher.model
+        if hasattr(model, "model_loaded_weight_memory"):
+            model.model_loaded_weight_memory = 0
+
+    def _is_source_tensor(self, tensor):
+        if self.sd is None or not torch.is_tensor(tensor):
+            return False
+        if self._source_storages is None:
+            storages = set()
+            for value in self.sd.values():
+                candidates = [value]
+                qdata = getattr(value, "_qdata", None)
+                if qdata is not None:
+                    candidates.append(qdata)
+                for candidate in candidates:
+                    if not torch.is_tensor(candidate):
+                        continue
+                    try:
+                        ptr = candidate.untyped_storage().data_ptr()
+                    except Exception:
+                        continue
+                    if ptr:
+                        storages.add(ptr)
+            self._source_storages = storages
+        try:
+            return tensor.untyped_storage().data_ptr() in self._source_storages
+        except Exception:
+            return False
+
+    def _snapshot_quantized(self):
+        """Keep the original CPU quantized wrappers for file-backed paging.
+
+        A quantized module's weight is a QuantizedTensor whose packed data and
+        scales can point straight into the safetensors mmap. ``.to(cuda)``
+        replaces that Parameter; holding the original lets eviction reattach
+        the mmap-backed tensor instead of copying packed bytes into RAM.
+        """
+        backup = getattr(self.patcher, "backup", None) or {}
+        for unit in self.units:
+            if not unit.param_keys or any(k in backup for k in unit.param_keys):
+                continue
+            entries = []
+            file_backed = True
+            has_quantized = False
+            quantized_seen = False
+            for mod in unit.module.modules():
+                if getattr(mod, "quant_format", None) is None:
+                    continue
+                has_quantized = True
+                for name, param in mod._parameters.items():
+                    if param is None:
+                        continue
+                    data = param
+                    quantized = None
+                    if type(data).__name__ == "QuantizedTensor":
+                        quantized_seen = True
+                        quantized = (
+                            type(data), data._qdata, data._layout_cls, data._params,
+                        )
+                        if not self._is_source_tensor(data._qdata):
+                            file_backed = False
+                    entries.append((mod, name, param, True, quantized))
+                for name, buf in mod._buffers.items():
+                    if buf is not None:
+                        entries.append((mod, name, buf, False, None))
+            if has_quantized:
+                unit.quant_snapshot = entries
+                unit.quant_file = file_backed and quantized_seen
+
+    def _restore_quantized(self, unit):
+        if not unit.quant_snapshot:
+            return False
+        for mod, name, value, is_param, quantized in unit.quant_snapshot:
+            if is_param:
+                restored = value
+                if quantized is not None:
+                    tensor_type, qdata, layout, params = quantized
+                    if getattr(value, "_qdata", None) is not qdata:
+                        restored = torch.nn.Parameter(
+                            tensor_type(qdata, layout, params), requires_grad=False,
+                        )
+                if getattr(mod, name, None) is not restored:
+                    mod.register_parameter(name, restored)
+            else:
+                mod._buffers[name] = value
+        return unit.quant_file
+
     def _slim_to_source(self):
         """Re-point block weights at the source file mapping where possible.
 
@@ -221,6 +409,9 @@ class StreamRuntime:
                 continue
             if any(key in backup for key in unit.param_keys):
                 self._set_cpu_kind(unit, "heap")
+                continue
+            if unit.quant_snapshot is not None:
+                self._set_cpu_kind(unit, "file" if unit.quant_file else "heap")
                 continue
             params = list(unit.module.parameters(recurse=True))
             on_cpu = bool(params) and all(p.device.type == "cpu" for p in params)
@@ -279,6 +470,20 @@ class StreamRuntime:
             unit.pinned = True
             used += unit.nbytes
         return used
+
+    def _install_forward_guard(self):
+        model = self.patcher.model
+        original = getattr(model, "apply_model", None)
+        if original is None or getattr(original, "_weellm_stream_guard", False):
+            return
+
+        def apply_model(*args, **kwargs):
+            with _without_native_malloc_graph():
+                return original(*args, **kwargs)
+
+        apply_model._weellm_stream_guard = True
+        apply_model._weellm_stream_original = original
+        model.apply_model = apply_model
 
     def _install_hooks(self):
         for unit in self.units:
@@ -347,7 +552,7 @@ class StreamRuntime:
                 )
                 with context:
                     self._apply_patches(unit)
-                    unit.module.to(device=self.device)
+                    _move_module_to_device(unit.module, self.device)
                     if stream is not None:
                         unit.event = stream.record_event()
                 ok = True
@@ -387,8 +592,13 @@ class StreamRuntime:
             try:
                 self._sync_unit(unit)
                 self._restore_patched(unit)
-                restored = self._restore_from_sd(unit)
-                unit.module.to(device=self.offload_device)
+                # Restore quantized wrappers before the move so .to(cpu) reuses
+                # the mmap-backed packed data instead of copying it to RAM.
+                if self._restore_quantized(unit):
+                    restored = True
+                if self._restore_from_sd(unit):
+                    restored = True
+                _move_module_to_device(unit.module, self.offload_device)
             finally:
                 with self._lock:
                     unit.state = "offload"
@@ -421,9 +631,24 @@ class StreamRuntime:
             index = {}
             for name, value in self.sd.items():
                 if torch.is_tensor(value):
+                    index.setdefault(name, value)
                     index.setdefault(_normalize_weight_key(name), value)
             self._sd_index = index
-        return self._sd_index.get(_normalize_weight_key(key))
+        normalized = _normalize_weight_key(key)
+        source = self._sd_index.get(key)
+        if source is None:
+            source = self._sd_index.get(normalized)
+        if source is not None:
+            return source
+        # TE checkpoints store keys relative to their own root while the
+        # loaded model nests them (qwen3vl_32b.transformer.model.layers...);
+        # the longest matching suffix is unambiguous within one block.
+        parts = normalized.split(".")
+        for i in range(1, len(parts)):
+            source = self._sd_index.get(".".join(parts[i:]))
+            if source is not None:
+                return source
+        return None
 
     def _restore_from_sd(self, unit):
         if self.sd is None or not unit.param_keys:
@@ -471,7 +696,7 @@ class StreamRuntime:
             if targets:
                 for unit in targets:
                     self._apply_patches(unit)
-                    unit.module.to(device=self.device)
+                    _move_module_to_device(unit.module, self.device)
             self._synced_uuid = uuid
 
     def _evict_for(self, need_bytes, protect=None):
@@ -512,6 +737,21 @@ class StreamRuntime:
         used = self._resident_bytes
         self.evict(self.budget + used + 1)
         return used - self._resident_bytes
+
+    def claim_vram(self):
+        """Free other streamed components before this one loads.
+
+        The DiT, text encoder and VAEs have independent budgets; without this
+        the text encoder's last layers would stay resident while the DiT
+        streams in, and the sum can exceed the card.
+        """
+        for runtime in list(_RUNTIMES):
+            if runtime is self:
+                continue
+            try:
+                runtime.evict_all()
+            except Exception:
+                LOG.exception("WeeLLM stream: failed to evict a sibling component")
 
     # --------------------------------------------------------------- prefetch
     def _next_streamed(self, unit):
@@ -588,6 +828,14 @@ class StreamRuntime:
             except Exception:
                 pass
         self._hooks = []
+        model = self.patcher.model
+        current = model.__dict__.get("apply_model")
+        if getattr(current, "_weellm_stream_guard", False):
+            original = current._weellm_stream_original
+            if original is None:
+                del model.apply_model
+            else:
+                model.apply_model = original
         for name in list(self._lru.keys()):
             unit = self._units_by_name.get(name)
             if unit is not None:
@@ -601,9 +849,12 @@ class StreamRuntime:
             self._cpu_heap_bytes = 0
             self._cpu_file_bytes = 0
             self._sd_index = None
+            self._source_storages = None
             self._ram_warned = False
             for unit in self.units:
                 unit.cpu_kind = "none"
+                unit.quant_snapshot = None
+        _RUNTIMES.discard(self)
         self._stop = threading.Event()
         self._queue = queue.Queue(maxsize=2)
 
@@ -612,6 +863,7 @@ def stream_load(patcher, runtime, device_to=None, lowvram_model_memory=0,
                 force_patch_weights=False, full_load=False):
     device_to = device_to or patcher.load_device
     runtime.bind(patcher)
+    runtime.claim_vram()
     with patcher.use_ejected():
         patcher.unpatch_hooks()
         was_installed = runtime.installed
@@ -636,6 +888,7 @@ def stream_partially_load(patcher, runtime, device_to, extra_memory=0,
         runtime.evict(-extra_memory)
         return 0
     runtime.bind(patcher)
+    runtime.claim_vram()
     with patcher.use_ejected():
         runtime.install(device_to)
     try:
@@ -681,6 +934,9 @@ def bind_runtime_methods(patcher, runtime, original_detach=None):
     patcher.partially_load = partially_load
     patcher.partially_unload = partially_unload
     patcher.detach = detach
+    patcher.is_dynamic = lambda: False
+    if not hasattr(patcher, "set_in_use_by_current_prompt"):
+        patcher.set_in_use_by_current_prompt = lambda in_use: None
 
 
 class WeeLLMStreamPatcher(comfy.model_patcher.ModelPatcher):
@@ -693,6 +949,12 @@ class WeeLLMStreamPatcher(comfy.model_patcher.ModelPatcher):
 
     _weellm_runtime = None
     _weellm_config = None
+
+    def is_dynamic(self):
+        return False
+
+    def set_in_use_by_current_prompt(self, in_use):
+        return None
 
     def weellm_stream_setup(self, budget_bytes, ram_budget_bytes=0, prefetch=True,
                             pin_small=True, sd=None, verbose=False):

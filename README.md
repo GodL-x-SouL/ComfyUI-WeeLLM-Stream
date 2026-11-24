@@ -1,143 +1,212 @@
 # ComfyUI-WeeLLM-Stream
 
-Run ComfyUI-native diffusion models with WeeLLM's layer-by-layer residency:
-only the transformer block currently executing lives in VRAM, the next block is
-prefetched on a side stream, and old blocks are evicted down to a budget.
+Run native ComfyUI models with WeeLLM-style layer-by-layer residency. Instead of
+keeping every transformer, text-encoder and VAE block in VRAM, the pack moves
+blocks in immediately before use, prefetches the next block and evicts old
+blocks when the resident budget is exceeded.
 
-The important split of responsibilities:
+**You do not need WeeLLM or WeeLLM-Enhanced installed.** ComfyUI still owns model
+detection, architecture classes, quantization, compute kernels and LoRA patches.
+This pack only replaces their weight-residency policy.
 
-* **ComfyUI owns the model.** Model detection, architecture classes, quant
-  formats (`int8_convrot` / `int8_tensorwise`, `nvfp4`, `mxfp8`, `fp8`, `w4a8`,
-  `w6a8`, `bf16`, ...), dtype casting, LoRA patches and kernels are all the
-  stock ComfyUI backend. Any format this ComfyUI can load natively loads here
-  unchanged.
-* **WeeLLM owns residency only.** The pack replaces the resident-weight policy
-  with per-block streaming from the original file / CPU RAM into VRAM.
+## MiniMax-H3 pipeline
 
-No `weellm` install is required; this is a standalone implementation of the
-WeeLLM-Enhanced streaming concept on top of ComfyUI's model management.
+The recommended node is **WeeLLM MiniMax H3 Pipeline**. It loads and streams all
+four required H3 components and returns them as one connected pipeline:
 
-## Nodes
-
-### WeeLLM Stream Model Loader
-
-Loads a file from `models/diffusion_models` directly with streaming enabled.
-
-| input | meaning |
+| output | component |
 | --- | --- |
-| `unet_name` | file from `models/diffusion_models` |
-| `weight_dtype` | same options as ComfyUI's UNETLoader (`default`, fp8 variants) |
-| `vram_budget_mb` | resident transformer budget; default `14336` (Colab T4). `0` = 80% of total VRAM; values above the card fall back to 90% |
-| `ram_budget_mb` | host RAM budget for streamed weights; default `7168`. `0` = no limit |
-| `prefetch` | copy the next block on a side CUDA stream |
-| `pin_small_modules` | keep small embeddings/norms/(de)coders resident |
-| `model_path_override` | optional filename/path, also used for `.gguf` |
+| `model` | MiniMax-H3 DiT transformer blocks |
+| `clip` | Qwen3-VL-32B H3 text-encoder layers |
+| `video_vae` | H3 video VAE encoder/decoder blocks |
+| `audio_vae` | H3 audio VAE blocks |
 
-### WeeLLM Stream Patcher
+Place these files under your ComfyUI `models/` directory:
 
-Takes a `MODEL` from any other loader (stock UNETLoader, GGUF loader, ...) and
-applies the same streaming policy. Use it when another node owns loading.
+| component | default filename | folder |
+| --- | --- | --- |
+| DiT | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` | `models/diffusion_models/` |
+| Text encoder | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `models/text_encoders/` |
+| Video VAE | `minimax_h3_video_vae_int8_convrot.safetensors` | `models/vae/` |
+| Audio VAE | `minimax_h3_audio_vae_fp32.safetensors` | `models/vae/` |
 
-For a dynamic (`ModelPatcherDynamic`) model the node clones it into a plain
-`ModelPatcher` first; ComfyUI may reload the file once when it does that. The
-dedicated loader node avoids this.
+For the bundled Ref2VA workflow, also place
+`10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors` in
+`models/diffusion_models/` and select it as the DiT. It is a native MiniMax-H3
+INT8-ConvRot checkpoint with Turbo fused; do not add another Turbo LoRA.
 
-## Formats
+The node has separate selectors for the DiT, text encoder, video VAE and audio
+VAE. If your filenames differ, select the files in those dropdowns. Optional H3
+turbo LoRAs go in `models/loras/` and are selected in the same node.
 
-Everything ComfyUI itself supports works because weights are still materialized
-by ComfyUI's ops:
+### Colab defaults
 
-* safetensors DiTs, including Comfy-Org split files such as
-  `z_image_turbo_int8_convrot.safetensors`
-* `comfy_quant` quantized tensors (int8 tensorwise/convrot, nvfp4, mxfp8,
-  w4a8, w6a8) with whatever kernels/fallbacks the installed ComfyUI exposes
-* `fp8` weight dtypes
+* `vram_budget_mb = 14336`: total resident weight budget across all four
+  components.
+* `ram_budget_mb = 7168`: total host-RAM accounting for streamed block copies.
+* `budget_split = 65,20,10,5`: relative shares for DiT, text encoder, video VAE
+  and audio VAE. The values are normalized, so they do not need to total 100.
+* `prefetch = True`: copy the next block on a side CUDA stream.
+* `weight_dtype = fp16` in the bundled workflows. The H3 loader also selects
+  FP16 automatically for `default` on CUDA devices without native BF16 support,
+  including the T4.
+* `pin_small_modules = True`: keep small DiT embeddings and norms resident. H3
+  text-encoder and VAE small modules are not permanently pinned.
 
-### GGUF
+For automatic VRAM sizing, set `vram_budget_mb` to `0`; the pack uses 80% of the
+card. A requested budget that cannot fit on the card falls back to 90% of total
+VRAM. Set `ram_budget_mb` to `0` to disable host-RAM accounting.
 
-ComfyUI has no native GGUF support. Install
-[ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) into `custom_nodes`,
-restart, then pick the `.gguf` file in `WeeLLM Stream Model Loader` (the GGUF
-node adds `.gguf` to the diffusion-model list) or load it with the GGUF loader
-and pass the `MODEL` through `WeeLLM Stream Patcher`.
+File-backed safetensors blocks restored from the original mmap count as zero
+anonymous RAM. Blocks that cannot be rebuilt from the source file, including
+some quantized or foreign-loader layouts, retain a CPU copy and count against
+the RAM budget. The runtime reports an over-budget condition rather than hiding
+it.
+
+### LoRA and steps
+
+Leave `lora_name = None` for the base model workflow. For a turbo LoRA:
+
+1. Select the LoRA in **WeeLLM MiniMax H3 Pipeline**.
+2. Keep `lora_strength = 1.0`.
+3. Keep `lora_strength_clip = 0.0` unless the LoRA documentation explicitly
+   says it also patches the text encoder.
+4. Set **BasicScheduler** to the LoRA's trained step count. The bundled notes use
+   20 steps for the base model, 8 for an 8-step turbo LoRA and 4 for a 4-step
+   768p turbo LoRA.
+
+The built-in LoRA selector uses ComfyUI's ordinary merge loader. Cloned
+MODEL/CLIP patchers share the streaming runtime, so LoRA patching does not
+silently fall back to a fully resident model.
+
+For the pruned-base `minimax_h3_turbo_v4_step600_ema.safetensors` checkpoint,
+install [ComfyUI-MiniMax-H3-Turbo](https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo)
+and place its `MiniMaxH3TurboLoRA` node after this pipeline. Keep this node's
+`lora_name = None`. The companion node supplies the pruned-base ADALN curve
+injection and fused-INT8 FC2 handling that the ordinary merge path does not.
 
 ## Workflows
 
-`workflows/` has four ready-to-use ComfyUI graphs:
+Four ready-to-use graphs are included:
 
-| file | task | diffusion model |
-| --- | --- | --- |
-| `text_to_image_z_image_turbo.json` | text to image | `z_image_turbo_int8_convrot.safetensors` |
-| `image_to_image_z_image_turbo.json` | image to image (denoise 0.6) | `z_image_turbo_int8_convrot.safetensors` |
-| `text_to_video_wan22_5b.json` | text to video, 1280x704, 121 frames | `wan2.2_ti2v_5B_fp16.safetensors` |
-| `image_to_video_wan22_5b.json` | image to video (start frame) | `wan2.2_ti2v_5B_fp16.safetensors` |
+| workflow | task |
+| --- | --- |
+| `workflows/minimax_h3_image_to_video_turbo6.json` | recommended I2V: six-step Turbo v4 with `character.png`, resolution selector and automatic aspect-ratio-safe center crop |
+| `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended Ref2VA: TenStrip hybrid INT8 checkpoint, `character_A.png`, 0.4 MP / 864x480, four steps, no extra LoRA |
+| `workflows/minimax_h3_image_to_video.json` | base first/last-frame-to-video with native audio |
+| `workflows/minimax_h3_text_to_video.json` | base text-to-video with native audio |
 
-Every graph replaces ComfyUI's `UNETLoader` with **WeeLLM Stream Model Loader**
-(VRAM 14336 MB, RAM 7168 MB, prefetch and small-module pinning on). The text
-encoder and VAE still load through the stock `CLIPLoader`/`VAELoader`, so any
-quant ComfyUI supports works unchanged.
+The Turbo I2V graph requires the companion node described above. Copy the bundled
+`character.png` into ComfyUI's `input/` folder, or upload it and select it in the
+`LoadImage` node. It uses FP16, a 13312 MB resident budget, 7168 MB host RAM,
+`prefetch = False`, `simple`, six steps and seed 42. `ResolutionSelector` drives
+both an `ImageScale` center crop and the H3 canvas, so replacing the portrait with
+another aspect ratio no longer stretches the character. The default 0.4 MP 16:9
+selection is 864x480; choose another aspect ratio or pixel budget in the selector.
 
-Model files expected in `models/`:
+The Ref2VA graph loads `10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors`
+directly and deliberately has no LoRA node: the Turbo delta is already fused into
+that checkpoint. It uses the bundled `character_A.png` as one `<Picture 1>`
+reference, native `MiniMaxH3ReferenceToVideo`, video/audio shifts 12/3, `lcm` with
+`simple`, four steps and a three-second duration. Its `ResolutionSelector` is set
+to 0.4 MP, 16:9 and `multiple = 32`, which yields 864x480. H3's video VAE compresses
+space by 16 and the DiT uses 2x2 spatial patches, so 32-pixel dimensions align both
+stages without padding; frame counts likewise follow the `17k + 5` temporal grid.
 
-* Z-Image Turbo: `diffusion_models/z_image_turbo_int8_convrot.safetensors`,
-  `text_encoders/qwen_3_4b_fp8_mixed.safetensors` (or the fp4 file - update the
-  loader), `vae/ae.safetensors`. Graphs use `lumina2` CLIP type,
-  `ModelSamplingAuraFlow` shift 3, 8 steps at cfg 1.
-* Wan 2.2 TI2V 5B: `diffusion_models/wan2.2_ti2v_5B_fp16.safetensors`,
-  `text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors`, `vae/wan2.2_vae.safetensors`.
-  Graphs use `wan` CLIP type, `ModelSamplingSD3` shift 8, 20 steps at cfg 5,
-  24 fps.
+The I2V graphs use `MiniMaxH3ImageToVideo`; the Ref2VA graph uses
+`MiniMaxH3ReferenceToVideo`. All four feed the sampler and then use:
 
-If your filenames differ, change them in the loader nodes; no other rewiring is
-needed. For `.gguf`, pick the file in the same loader (requires ComfyUI-GGUF).
+`VAEDecode` + `VAEDecodeAudio` → `CreateVideo` → `SaveVideo`
+
+The H3 sampler produces one joint audio/video latent. `VAEDecode` reads its video
+tensor, `VAEDecodeAudio` reads its audio tensor, and `CreateVideo` muxes them at
+24 fps.
+
+The two base graphs default to 1344x768, 124 frames (about 5.2 seconds), `simple`,
+`res_multistep` and 20 steps. For FLF2V, upload matching 16:9 first and last
+frames. H3 stretches the first frame to the requested size and center-crops the
+last frame, so pre-cropping both frames consistently gives better control.
+
+## Other nodes
+
+The pack also exposes lower-level nodes for models outside the complete H3 path:
+
+| node | use |
+| --- | --- |
+| **WeeLLM Stream Model Loader** | select a native diffusion model and stream its blocks |
+| **WeeLLM Stream Patcher** | apply streaming to a MODEL from another loader |
+| **WeeLLM Stream CLIP** | apply layer streaming to an existing CLIP |
+| **WeeLLM Stream VAE** | apply block streaming to an existing VAE |
+| **WeeLLM LoRA Loader** | apply a LoRA to an existing streamed MODEL/CLIP |
+
+These lower-level nodes do not provide a complete pipeline-specific loader. For
+MiniMax-H3, use **WeeLLM MiniMax H3 Pipeline** so the DiT, Qwen3-VL text encoder
+and both VAEs are loaded, budgeted and installed together.
+
+Native GGUF models require a separate ComfyUI-GGUF installation; ComfyUI itself
+does not parse GGUF. Safetensors formats supported by the installed ComfyUI do
+not require another custom loader.
 
 ## Install
 
-Copy or symlink this folder into `ComfyUI/custom_nodes/` and restart ComfyUI.
-There are no pip requirements.
+Use a current ComfyUI build that includes the native MiniMax-H3 nodes
+(`MiniMaxH3ImageToVideo`, `VAEDecodeAudio`, `CreateVideo` and `SaveVideo`).
 
+Clone this repository into `ComfyUI/custom_nodes/` and restart ComfyUI:
+
+```bash
+git clone https://github.com/GodL-x-SouL/ComfyUI-WeeLLM-Stream.git \
+  ComfyUI/custom_nodes/ComfyUI-WeeLLM-Stream
 ```
-ln -s /path/to/WeeLLM-Enhanced/ComfyUI-WeeLLM-Stream \
-      /path/to/ComfyUI/custom_nodes/ComfyUI-WeeLLM-Stream
-```
 
-## How it works
+There are no additional pip requirements and no WeeLLM runtime dependency.
 
-* Direct children of the diffusion model are split into stream units.
-  `ModuleList`/`ModuleDict` containers are expanded so each transformer block is
-  its own unit; other modules are units as-is.
-* A forward pre-hook materializes the block (`module.to(device)` after applying
-  ComfyUI weight patches), and a forward post-hook evicts LRU blocks when the
+## How streaming works
+
+* Recursive block containers are expanded into stream units, including nested
+  transformer layers, text-encoder layers and VAE encoder/decoder blocks.
+* A pre-forward hook materializes a unit on the execution device. A side stream
+  may prefetch the next unit while the current one runs.
+* Post-forward hooks maintain an LRU residency set and evict units when the VRAM
   budget is exceeded.
-* Prefetch runs on a dedicated CUDA stream and the block's forward waits on the
-  recorded event.
-* Evicted plain tensors are restored from the original safetensors mapping, so
-  they stay file-backed instead of duplicating into heap RAM. Quantized blocks
-  fall back to a normal CPU copy because their `QuantizedTensor` layout is owned
-  by ComfyUI.
-* The same restore runs once at install, so plain safetensors blocks drop their
-  initial heap copy before the first forward. `ram_budget_mb` caps the bytes
-  left as anonymous CPU copies: file-backed blocks count 0, quantized/GGUF
-  blocks are counted and logged once when they exceed the budget (they cannot
-  be paged out without losing the format's decoded layout).
-* ComfyUI's `partially_load` / `partially_unload` are wired into the same
-  residency manager, so model unloading from the ComfyUI UI still frees VRAM.
-* LoRA and other weight patches are re-baked into resident blocks whenever
-  ComfyUI's `patches_uuid` changes (every LoRA node clones the MODEL, and the
-  clone shares the same residency manager). Eviction restores the unpatched
-  weight before it leaves VRAM.
+* Evicted plain safetensors weights are restored from the original mmap. Packed
+  ComfyUI quantized tensors retain their source-backed packed storage when
+  possible; otherwise they keep a counted CPU copy.
+* Fresh H3 components are slimmed immediately after construction, before the
+  next component is loaded, to avoid retaining four initial heap copies.
+* ComfyUI's native Aimdo allocation graph is suppressed during streamed model
+  forwards because its fixed allocation trace cannot include per-block weight
+  residency changes. Normal non-streamed models keep the native graph.
+* `partially_load` and `partially_unload` use the same residency manager, so
+  ComfyUI's normal unload path releases streamed VRAM.
 
-## Limits
+Set `verbose = True` to log stream-unit installation, prefetch and eviction
+activity.
 
-* Single device per model (no multi-GPU split).
-* Initial loading still uses ComfyUI's loader; the pack controls residency after
-  construction, not the file-parsing step.
-* Streaming a model only helps when its block weights exceed the budget. For
-  small models the stock loader is faster.
-* The RAM budget only pages out blocks that can be rebuilt from the source
-  file. Quantized (`comfy_quant`) layouts and GGUF/foreign patchers keep one
-  CPU copy per evicted block; the runtime counts them and logs once when they
-  exceed `ram_budget_mb` instead of silently overshooting.
-* `ON_LOAD` callbacks and forced hooks that ComfyUI's own `load()` would run are
-  not re-run by the streaming load; nodes that rely on those callbacks for
-  weights (not just attention patches) may need the stock loader.
+## Validation status and limits
+
+* Python compilation, CPU streaming regression tests and ComfyUI registry
+  schema checks pass for the bundled H3 workflows.
+* Full four-component MiniMax-H3 loading and repeated text-encoder GPU
+  load/eviction cycles have been verified on a Colab T4.
+* End-to-end T4 runs completed without OOM using FP16 and `prefetch = False`:
+  256x256/22-frame T2V in 172.59 s, 256x256/22-frame I2V in 180.27 s, and
+  832x480/73-frame T2V in 365.52 s. Each produced H.264 video with stereo AAC.
+* A six-step 832x480/73-frame I2V using `character.png` and the EMA Turbo v4
+  checkpoint through `MiniMaxH3TurboLoRA` completed in 1217.9 s with a 13312 MB
+  resident budget. The log confirmed 158 bypass adapters, 50 fused-INT8 FC2
+  merges and 51 ADALN injections. CUDA trimmed its allocation pool during the
+  run but did not OOM; native-resolution frame checks preserved the subject.
+* The one-step I2V smoke run preserved the reference subject. One-step base-model
+  T2V remained dark and low-detail, so these runs validate execution, not final
+  visual quality or the recommended 20-step output.
+* `prefetch = True` has not yet been re-validated after the allocation-graph guard.
+* On a 12 GB Colab host, immediately loading another complete pipeline in the
+  same ComfyUI process can OOM before the previous model objects are released.
+  Free/unload models between workflows or restart ComfyUI while keeping the VM.
+* Single execution device per component; there is no multi-GPU model split.
+* Initial file parsing and model construction still use ComfyUI's loaders.
+* Quantized and foreign-loader blocks that cannot be restored from their source
+  file can exceed the requested host-RAM budget; the runtime logs this explicitly.
+* `ON_LOAD` callbacks that only ComfyUI's stock `load()` would execute are not
+  re-run by the streaming loader.
