@@ -106,6 +106,30 @@ def _ram_budget_bytes(override_mb):
     return max(int(override_mb or 0), 0) * 2**20
 
 
+def _cap_budget_for_activations(budget, device):
+    """Keep the resident-weight budget from crowding out the working set.
+
+    MiniMax-H3's fp32 activations need several GB even when every weight is
+    streamed. A 13312 MB budget on a 16 GB T4 leaves only ~1.2 GB free and
+    fails on the first 1.9 GB SwiGLU allocation, so cap the weight cache at
+    total VRAM minus a 45% / 6 GB reserve.
+    """
+    total = _total_vram_bytes(device)
+    if not total:
+        return budget
+    reserve = min(int(total * 0.45), 6 * 2**30)
+    max_budget = max(2 * 2**30, total - reserve)
+    if budget > max_budget:
+        LOG.warning(
+            "WeeLLM stream: vram_budget_mb=%.0f leaves too little room for "
+            "activations on a %.0f MB card; capping the resident weight budget "
+            "at %.0f MB",
+            budget / 2**20, total / 2**20, max_budget / 2**20,
+        )
+        return max_budget
+    return budget
+
+
 def _resolve_model_path(unet_name, override):
     override = (override or "").strip()
     name = override or unet_name
@@ -721,6 +745,7 @@ class WeeLLMMiniMaxH3Pipeline:
 
         device = model.load_device
         vram_budget = _auto_budget_bytes(device, vram_budget_mb)
+        vram_budget = _cap_budget_for_activations(vram_budget, device)
         ram_budget = _ram_budget_bytes(ram_budget_mb)
         vram_parts = _split_bytes(vram_budget, _vram_split(budget_split))
         ram_parts = _split_bytes(ram_budget, H3_RAM_SPLIT)

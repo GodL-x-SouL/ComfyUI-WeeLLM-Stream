@@ -75,8 +75,11 @@ turbo LoRAs go in `models/loras/` and are selected in the same node.
 
 For automatic VRAM sizing, set `vram_budget_mb` to `0`; the pack uses 50% of the
 card. A requested budget that cannot fit on the card also falls back to 50% of
-total VRAM. If a 16 GB T4 still runs out of memory at high resolution or frame
-counts, lower the budget further, for example to `7168`, and start ComfyUI with
+total VRAM. The MiniMax-H3 pipeline additionally caps the weight budget at total
+VRAM minus a 6 GB activation reserve, so an old 13312 MB Ref2VA workflow is
+reduced automatically on a 16 GB T4. If a 16 GB T4 still runs out of memory at
+high resolution or frame counts, lower the budget further, for example to
+`7168`, and start ComfyUI with
 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to reduce allocator
 fragmentation. Set `ram_budget_mb` to `0` to disable host-RAM accounting.
 
