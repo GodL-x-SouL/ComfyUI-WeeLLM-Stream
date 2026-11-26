@@ -1,22 +1,22 @@
 {
   "id": "1afe6fe6-cec6-406b-b2e1-836d02d47c20",
-  "revision": 0,
-  "last_node_id": 151,
-  "last_link_id": 307,
+  "revision": 1,
+  "last_node_id": 156,
+  "last_link_id": 317,
   "nodes": [
     {
       "id": 92,
       "type": "SaveVideo",
       "pos": [
-        750,
-        4870
+        3618.3735053035275,
+        888.6239495812302
       ],
       "size": [
         1380,
         970
       ],
       "flags": {},
-      "order": 28,
+      "order": 33,
       "mode": 0,
       "inputs": [
         {
@@ -32,6 +32,7 @@
           "links": null
         }
       ],
+      "title": "Save Ref2VA video",
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.33.0",
@@ -48,19 +49,18 @@
         "auto"
       ],
       "widgets_values_named": {
-        "filename_prefix": "video/MiniMax_H3",
+        "filename_prefix": "video/MiniMax_H3_WeeLLM_Ref2VA",
         "format": "auto",
         "format.codec": "auto",
         "codec": "auto"
-      },
-      "title": "Save Ref2VA video"
+      }
     },
     {
       "id": 115,
       "type": "ResolutionSelector",
       "pos": [
-        -1490,
-        6060
+        599.8513593849439,
+        2074.4175375708814
       ],
       "size": [
         270,
@@ -115,8 +115,8 @@
       "id": 116,
       "type": "MarkdownNote",
       "pos": [
-        -2030,
-        4850
+        -459.2802987973788,
+        130.51225649324735
       ],
       "size": [
         480,
@@ -136,10 +136,10 @@
         }
       },
       "widgets_values": [
-        "## MiniMax H3 — native Ref2VA, streamed with WeeLLM\n\nThis is ComfyUI's **reference-to-video (ref2va)** template, rewired to load through **WeeLLM MiniMax H3 Pipeline**. The 19.53 GB ref2va DiT, 14.61 GB Qwen3-VL text encoder, video VAE and audio VAE stream block by block instead of staying resident.\n\n**Reference inputs**\n- `<Picture 1>` = `red_superboy_on_city_roof.png`\n- `<Picture 2>` = `mecha_dragon_lightning.png`\n\nCopy both PNGs into `ComfyUI/input/`, or upload them in the two LoadImage nodes.\n\n**Fast path / full path**\n- **Boolean (Enable 4-step Lightning LoRA) = true** (default): **WeeLLM LoRA Loader** merges the official `minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` LoRA, the sampler switch selects `euler`, **MiniMaxH3SigmaShift** sets video/audio shift 12/3, and the step switch selects 4 steps. This is the official Ref2VA Turbo recipe.\n- Set the boolean to `false` to skip the LoRA branch and run the base model for 20 steps with `res_multistep`. The If/Else switches are lazy, so the unused branch is not evaluated. The 12/3 sigma shift is also the native base-model default.\n\n**Defaults**\nFP16 compute, 13312 MB total VRAM budget, 7168 MB host RAM, prefetch off, `65,20,10,5` split, seed 42. Resolution Selector is 0.4 MP at 16:9 with `multiple = 32` -> 864x480. Duration 5 s snaps to 124 frames on H3's 17k+5 grid. The scheduler is `simple`.\n\n**Prompt tags**\nReference the connected images by tag in order: `<Picture 1>`, `<Picture 2>`. Say which reference drives which part of the shot; Ref2VA is sensitive to wording.\n\nThe sampler returns one joint audio/video latent. `VAEDecode` and `VAEDecodeAudio` split it, then `CreateVideo` muxes native stereo audio at 24 fps."
+        "## MiniMax H3 — native Ref2VA, streamed with WeeLLM\n\nThis is ComfyUI's **reference-to-video (ref2va)** template, rewired to load through **WeeLLM MiniMax H3 Pipeline**. The 19.53 GB ref2va DiT, 14.61 GB Qwen3-VL text encoder, video VAE and audio VAE stream block by block instead of staying resident.\n\n**Reference inputs**\n- `<Picture 1>` = `red_superboy_on_city_roof.png`\n- `<Picture 2>` = `mecha_dragon_lightning.png`\n\nCopy both PNGs into `ComfyUI/input/`, or upload them in the two LoadImage nodes.\n\n**Fusion LoRA modes**\n- **Enable Fusion Turbo LoRA = true** (default):\n  - **Use 8-step Fusion LoRA = false** -> 4-step LightX2V Turbo Fusion LoRA, `euler`, 4 steps.\n  - **Use 8-step Fusion LoRA = true** -> 8-step LightX2V Turbo Fusion LoRA, `euler`, 8 steps.\n- **Enable Fusion Turbo LoRA = false** -> base model, 20 steps, `res_multistep`. The LoRA branch is lazily skipped, so neither Fusion file is loaded.\n- All modes use **MiniMaxH3SigmaShift** video 12 / audio 3 and scheduler `simple`.\n\nThe default LoRA files are the **pruned Lite r32 ComfyUI** builds (about 819 MB each). Install both if you want to switch step counts, because ComfyUI validates both loader widgets even when one branch is lazy. If you only have one file, set the unused LoRA loader `lora_name` to `None`. On a machine with enough host RAM, replace the two `lora_name` widgets with the full pruned ComfyUI builds (about 5.22 GB each). Do **not** add the LightX2V, Pika or Larry component LoRAs on top of a Fusion file; the fusion already contains them.\n\n**Defaults**\nFP16 compute, 13312 MB total VRAM budget, 7168 MB host RAM, prefetch off, `65,20,10,5` split, seed 42. Resolution Selector is 0.4 MP at 16:9 with `multiple = 32` -> 864x480. Duration 5 s snaps to 124 frames on H3's 17k+5 grid.\n\n**Prompt tags**\nReference the connected images by tag in order: `<Picture 1>`, `<Picture 2>`. Say which reference drives which part of the shot; Ref2VA is sensitive to wording.\n\nThe sampler returns one joint audio/video latent. `VAEDecode` and `VAEDecodeAudio` split it, then `CreateVideo` muxes native stereo audio at 24 fps."
       ],
       "widgets_values_named": {
-        "text": "## MiniMax H3 — native Ref2VA, streamed with WeeLLM\n\nThis is ComfyUI's **reference-to-video (ref2va)** template, rewired to load through **WeeLLM MiniMax H3 Pipeline**. The 19.53 GB ref2va DiT, 14.61 GB Qwen3-VL text encoder, video VAE and audio VAE stream block by block instead of staying resident.\n\n**Reference inputs**\n- `<Picture 1>` = `red_superboy_on_city_roof.png`\n- `<Picture 2>` = `mecha_dragon_lightning.png`\n\nCopy both PNGs into `ComfyUI/input/`, or upload them in the two LoadImage nodes.\n\n**Fast path / full path**\n- **Boolean (Enable 4-step Lightning LoRA) = true** (default): **WeeLLM LoRA Loader** merges the official `minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` LoRA, the sampler switch selects `euler`, **MiniMaxH3SigmaShift** sets video/audio shift 12/3, and the step switch selects 4 steps. This is the official Ref2VA Turbo recipe.\n- Set the boolean to `false` to skip the LoRA branch and run the base model for 20 steps with `res_multistep`. The If/Else switches are lazy, so the unused branch is not evaluated. The 12/3 sigma shift is also the native base-model default.\n\n**Defaults**\nFP16 compute, 13312 MB total VRAM budget, 7168 MB host RAM, prefetch off, `65,20,10,5` split, seed 42. Resolution Selector is 0.4 MP at 16:9 with `multiple = 32` -> 864x480. Duration 5 s snaps to 124 frames on H3's 17k+5 grid. The scheduler is `simple`.\n\n**Prompt tags**\nReference the connected images by tag in order: `<Picture 1>`, `<Picture 2>`. Say which reference drives which part of the shot; Ref2VA is sensitive to wording.\n\nThe sampler returns one joint audio/video latent. `VAEDecode` and `VAEDecodeAudio` split it, then `CreateVideo` muxes native stereo audio at 24 fps."
+        "text": "## MiniMax H3 — native Ref2VA, streamed with WeeLLM\n\nThis is ComfyUI's **reference-to-video (ref2va)** template, rewired to load through **WeeLLM MiniMax H3 Pipeline**. The 19.53 GB ref2va DiT, 14.61 GB Qwen3-VL text encoder, video VAE and audio VAE stream block by block instead of staying resident.\n\n**Reference inputs**\n- `<Picture 1>` = `red_superboy_on_city_roof.png`\n- `<Picture 2>` = `mecha_dragon_lightning.png`\n\nCopy both PNGs into `ComfyUI/input/`, or upload them in the two LoadImage nodes.\n\n**Fusion LoRA modes**\n- **Enable Fusion Turbo LoRA = true** (default):\n  - **Use 8-step Fusion LoRA = false** -> 4-step LightX2V Turbo Fusion LoRA, `euler`, 4 steps.\n  - **Use 8-step Fusion LoRA = true** -> 8-step LightX2V Turbo Fusion LoRA, `euler`, 8 steps.\n- **Enable Fusion Turbo LoRA = false** -> base model, 20 steps, `res_multistep`. The LoRA branch is lazily skipped, so neither Fusion file is loaded.\n- All modes use **MiniMaxH3SigmaShift** video 12 / audio 3 and scheduler `simple`.\n\nThe default LoRA files are the **pruned Lite r32 ComfyUI** builds (about 819 MB each). Install both if you want to switch step counts, because ComfyUI validates both loader widgets even when one branch is lazy. If you only have one file, set the unused LoRA loader `lora_name` to `None`. On a machine with enough host RAM, replace the two `lora_name` widgets with the full pruned ComfyUI builds (about 5.22 GB each). Do **not** add the LightX2V, Pika or Larry component LoRAs on top of a Fusion file; the fusion already contains them.\n\n**Defaults**\nFP16 compute, 13312 MB total VRAM budget, 7168 MB host RAM, prefetch off, `65,20,10,5` split, seed 42. Resolution Selector is 0.4 MP at 16:9 with `multiple = 32` -> 864x480. Duration 5 s snaps to 124 frames on H3's 17k+5 grid.\n\n**Prompt tags**\nReference the connected images by tag in order: `<Picture 1>`, `<Picture 2>`. Say which reference drives which part of the shot; Ref2VA is sensitive to wording.\n\nThe sampler returns one joint audio/video latent. `VAEDecode` and `VAEDecodeAudio` split it, then `CreateVideo` muxes native stereo audio at 24 fps."
       },
       "color": "#222",
       "bgcolor": "#000"
@@ -148,8 +148,8 @@
       "id": 117,
       "type": "MarkdownNote",
       "pos": [
-        -2500,
-        4850
+        -923.3644505212925,
+        132.55529782987836
       ],
       "size": [
         440,
@@ -169,10 +169,10 @@
         }
       },
       "widgets_values": [
-        "## Model links\n\nEverything below is loaded by **WeeLLM MiniMax H3 Pipeline**. Separate UNETLoader / CLIPLoader / VAELoader nodes are not needed.\n\n- [Comfy-Org/MiniMax-H3 on Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3)\n- [ModelScope mirror](https://modelscope.cn/models/Comfy-Org/MiniMax-H3)\n\n**diffusion_models**\n- [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) (19.53 GB)\n\n**text_encoders**\n- [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) (14.61 GB)\n\n**vae**\n- [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) (2.62 GB)\n- [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) (577.2 MB)\n\n**loras** (fast path)\n- [minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors) (1.82 GB)\n\nThe official Ref2VA Turbo recipe uses 4 steps, `euler`, `simple` and video/audio shift 12/3. The workflow wires those automatically when the boolean is on.\n\n**embeddings** (optional)\n- `minimaxh3_*.safetensors`, for example `minimaxh3_art_is_explosion`\n\n```\nComfyUI/models/\n├── diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors\n├── text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\n├── vae/minimax_h3_video_vae_int8_convrot.safetensors\n├── vae/minimax_h3_audio_vae_fp32.safetensors\n├── loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors\n└── embeddings/minimaxh3_art_is_explosion.safetensors\n```\n\nIf you do not have the Turbo LoRA, download it for the default 4-step path. For the base 20-step path, set the boolean false; the LoRA node is then skipped by the lazy switch."
+        "## Model links\n\nEverything below is loaded by **WeeLLM MiniMax H3 Pipeline**. Separate UNETLoader / CLIPLoader / VAELoader nodes are not needed.\n\n- [Comfy-Org/MiniMax-H3 on Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3)\n- [ModelScope mirror](https://modelscope.cn/models/Comfy-Org/MiniMax-H3)\n\n**diffusion_models**\n- [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) (19.53 GB)\n\n**text_encoders**\n- [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) (14.61 GB)\n\n**vae**\n- [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) (2.62 GB)\n- [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) (577.2 MB)\n\n**loras** (LightX2V Turbo Fusion — pruned Lite r32, default)\nThese are the pruned variants for the workflow's `minimax_h3_ref2va_pruned_int8_convrot.safetensors` DiT.\n- [minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors) (819 MB)\n- [minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors) (819 MB)\n\nFull pruned ComfyUI builds (5.22 GB each) are drop-in replacements if you have enough host RAM:\n- [4-step full](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_pruned_comfyui.safetensors)\n- [8-step full](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_8step_v1.0_pruned_comfyui.safetensors)\n\nThe workflow runs both Fusion LoRAs with `euler`, `simple` and video/audio shift 12/3, and selects 4 or 8 steps automatically. Do not add the LightX2V, Pika or Larry component LoRAs on top; their updates are already fused.\n\n**embeddings** (optional)\n- `minimaxh3_*.safetensors`, for example `minimaxh3_art_is_explosion`\n\n```\nComfyUI/models/\n├── diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors\n├── text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\n├── vae/minimax_h3_video_vae_int8_convrot.safetensors\n├── vae/minimax_h3_audio_vae_fp32.safetensors\n├── loras/minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors\n├── loras/minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors\n└── embeddings/minimaxh3_art_is_explosion.safetensors\n```\n\nFor the base 20-step path, set **Enable Fusion Turbo LoRA** to false; the two LoRA nodes are skipped by the lazy switches. If the Fusion files are not installed, also set both `lora_name` widgets to `None` so ComfyUI widget validation passes."
       ],
       "widgets_values_named": {
-        "text": "## Model links\n\nEverything below is loaded by **WeeLLM MiniMax H3 Pipeline**. Separate UNETLoader / CLIPLoader / VAELoader nodes are not needed.\n\n- [Comfy-Org/MiniMax-H3 on Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3)\n- [ModelScope mirror](https://modelscope.cn/models/Comfy-Org/MiniMax-H3)\n\n**diffusion_models**\n- [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) (19.53 GB)\n\n**text_encoders**\n- [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) (14.61 GB)\n\n**vae**\n- [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) (2.62 GB)\n- [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) (577.2 MB)\n\n**loras** (fast path)\n- [minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors) (1.82 GB)\n\nThe official Ref2VA Turbo recipe uses 4 steps, `euler`, `simple` and video/audio shift 12/3. The workflow wires those automatically when the boolean is on.\n\n**embeddings** (optional)\n- `minimaxh3_*.safetensors`, for example `minimaxh3_art_is_explosion`\n\n```\nComfyUI/models/\n├── diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors\n├── text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\n├── vae/minimax_h3_video_vae_int8_convrot.safetensors\n├── vae/minimax_h3_audio_vae_fp32.safetensors\n├── loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors\n└── embeddings/minimaxh3_art_is_explosion.safetensors\n```\n\nIf you do not have the Turbo LoRA, download it for the default 4-step path. For the base 20-step path, set the boolean false; the LoRA node is then skipped by the lazy switch."
+        "text": "## Model links\n\nEverything below is loaded by **WeeLLM MiniMax H3 Pipeline**. Separate UNETLoader / CLIPLoader / VAELoader nodes are not needed.\n\n- [Comfy-Org/MiniMax-H3 on Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3)\n- [ModelScope mirror](https://modelscope.cn/models/Comfy-Org/MiniMax-H3)\n\n**diffusion_models**\n- [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) (19.53 GB)\n\n**text_encoders**\n- [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) (14.61 GB)\n\n**vae**\n- [minimax_h3_video_vae_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) (2.62 GB)\n- [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) (577.2 MB)\n\n**loras** (LightX2V Turbo Fusion — pruned Lite r32, default)\nThese are the pruned variants for the workflow's `minimax_h3_ref2va_pruned_int8_convrot.safetensors` DiT.\n- [minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors) (819 MB)\n- [minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors) (819 MB)\n\nFull pruned ComfyUI builds (5.22 GB each) are drop-in replacements if you have enough host RAM:\n- [4-step full](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_pruned_comfyui.safetensors)\n- [8-step full](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/resolve/main/pruned/minimax_h3_ref2v_turbo_fusion_8step_v1.0_pruned_comfyui.safetensors)\n\nThe workflow runs both Fusion LoRAs with `euler`, `simple` and video/audio shift 12/3, and selects 4 or 8 steps automatically. Do not add the LightX2V, Pika or Larry component LoRAs on top; their updates are already fused.\n\n**embeddings** (optional)\n- `minimaxh3_*.safetensors`, for example `minimaxh3_art_is_explosion`\n\n```\nComfyUI/models/\n├── diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors\n├── text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\n├── vae/minimax_h3_video_vae_int8_convrot.safetensors\n├── vae/minimax_h3_audio_vae_fp32.safetensors\n├── loras/minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors\n├── loras/minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors\n└── embeddings/minimaxh3_art_is_explosion.safetensors\n```\n\nFor the base 20-step path, set **Enable Fusion Turbo LoRA** to false; the two LoRA nodes are skipped by the lazy switches. If the Fusion files are not installed, also set both `lora_name` widgets to `None` so ComfyUI widget validation passes."
       },
       "color": "#222",
       "bgcolor": "#000"
@@ -181,8 +181,8 @@
       "id": 121,
       "type": "VAEDecodeAudio",
       "pos": [
-        20,
-        5780
+        2869.354436137182,
+        1026.4038865577713
       ],
       "size": [
         230,
@@ -191,7 +191,7 @@
       "flags": {
         "collapsed": false
       },
-      "order": 25,
+      "order": 30,
       "mode": 0,
       "inputs": [
         {
@@ -229,8 +229,8 @@
       "id": 122,
       "type": "VAEDecode",
       "pos": [
-        20,
-        5680
+        2869.354436137182,
+        866.4038865577714
       ],
       "size": [
         230,
@@ -239,7 +239,7 @@
       "flags": {
         "collapsed": false
       },
-      "order": 26,
+      "order": 31,
       "mode": 0,
       "inputs": [
         {
@@ -277,8 +277,8 @@
       "id": 123,
       "type": "KSamplerSelect",
       "pos": [
-        0,
-        5200
+        1727.0605152927692,
+        1336.3235027675898
       ],
       "size": [
         370,
@@ -297,6 +297,7 @@
           ]
         }
       ],
+      "title": "Res Multistep sampler — 20-step base",
       "properties": {
         "Node name for S&R": "KSamplerSelect",
         "cnr_id": "comfy-core",
@@ -312,22 +313,21 @@
       ],
       "widgets_values_named": {
         "sampler_name": "res_multistep"
-      },
-      "title": "Res Multistep sampler — 20-step base"
+      }
     },
     {
       "id": 124,
       "type": "BasicScheduler",
       "pos": [
-        0,
-        5510
+        1727.0605152927692,
+        2026.3235027675873
       ],
       "size": [
         370,
         130
       ],
       "flags": {},
-      "order": 20,
+      "order": 26,
       "mode": 0,
       "inputs": [
         {
@@ -380,15 +380,15 @@
       "id": 125,
       "type": "SamplerCustomAdvanced",
       "pos": [
-        410,
-        5120
+        2567.0605152927656,
+        1386.3235027675898
       ],
       "size": [
         230,
         140
       ],
       "flags": {},
-      "order": 24,
+      "order": 29,
       "mode": 0,
       "inputs": [
         {
@@ -447,15 +447,15 @@
       "id": 126,
       "type": "BasicGuider",
       "pos": [
-        0,
-        5090
+        1727.0605152927692,
+        1866.3235027675898
       ],
       "size": [
         360,
         60
       ],
       "flags": {},
-      "order": 23,
+      "order": 28,
       "mode": 0,
       "inputs": [
         {
@@ -493,8 +493,8 @@
       "id": 129,
       "type": "RandomNoise",
       "pos": [
-        0,
-        4950
+        1727.0605152927692,
+        1676.3235027675898
       ],
       "size": [
         360,
@@ -536,15 +536,15 @@
       "id": 130,
       "type": "CreateVideo",
       "pos": [
-        330,
-        5680
+        3199.3544361371846,
+        889.4038865577714
       ],
       "size": [
         270,
         174
       ],
       "flags": {},
-      "order": 27,
+      "order": 32,
       "mode": 0,
       "inputs": [
         {
@@ -597,8 +597,8 @@
       "id": 131,
       "type": "ComfyMathExpression",
       "pos": [
-        -1490,
-        6440
+        670.0000000000002,
+        1336.1856570062025
       ],
       "size": [
         225,
@@ -607,7 +607,7 @@
       "flags": {
         "collapsed": true
       },
-      "order": 15,
+      "order": 17,
       "mode": 0,
       "inputs": [
         {
@@ -664,8 +664,8 @@
       "id": 132,
       "type": "PrimitiveFloat",
       "pos": [
-        -1490,
-        6300
+        200,
+        1338.1856570062025
       ],
       "size": [
         270,
@@ -708,15 +708,15 @@
       "id": 136,
       "type": "MiniMaxH3ReferenceToVideo",
       "pos": [
-        -620,
-        5420
+        1110.815304198448,
+        1336.0637164300097
       ],
       "size": [
         400,
         404
       ],
       "flags": {},
-      "order": 19,
+      "order": 22,
       "mode": 0,
       "inputs": [
         {
@@ -839,6 +839,7 @@
           ]
         }
       ],
+      "title": "Two references → Ref2VA conditioning",
       "properties": {
         "Node name for S&R": "MiniMaxH3ReferenceToVideo",
         "cnr_id": "comfy-core",
@@ -867,15 +868,14 @@
         "height": 768,
         "length": 124,
         "ref_image_size": "match"
-      },
-      "title": "Two references → Ref2VA conditioning"
+      }
     },
     {
       "id": 137,
       "type": "LoadImage",
       "pos": [
-        -1050,
-        5960
+        200,
+        1678.1856570062025
       ],
       "size": [
         290,
@@ -922,8 +922,8 @@
       "id": 138,
       "type": "PrimitiveStringMultiline",
       "pos": [
-        -1490,
-        6520
+        173.2441469556543,
+        2079.8318796879053
       ],
       "size": [
         370,
@@ -966,8 +966,8 @@
       "id": 139,
       "type": "LoadImage",
       "pos": [
-        -700,
-        5960
+        584.986996582528,
+        1675.6326994559445
       ],
       "size": [
         290,
@@ -1014,8 +1014,8 @@
       "id": 140,
       "type": "MarkdownNote",
       "pos": [
-        -1880,
-        6070
+        1026.6371788906329,
+        2106.544427325944
       ],
       "size": [
         300,
@@ -1047,15 +1047,15 @@
       "id": 141,
       "type": "ComfySwitchNode",
       "pos": [
-        -730,
-        4940
+        1111.2681971985696,
+        595.5353372833517
       ],
       "size": [
         270,
         110
       ],
       "flags": {},
-      "order": 21,
+      "order": 25,
       "mode": 0,
       "inputs": [
         {
@@ -1068,7 +1068,7 @@
           "name": "on_true",
           "shape": 7,
           "type": "MODEL",
-          "link": 301
+          "link": 311
         },
         {
           "name": "switch",
@@ -1088,7 +1088,7 @@
           ]
         }
       ],
-      "title": "If/Else Switch (model)",
+      "title": "If/Else Switch (model — base vs Fusion)",
       "properties": {
         "Node name for S&R": "ComfySwitchNode",
         "cnr_id": "comfy-core",
@@ -1112,15 +1112,15 @@
       "id": 142,
       "type": "ComfySwitchNode",
       "pos": [
-        -390,
-        5110
+        1481.2681971985703,
+        890.5353372833456
       ],
       "size": [
         270,
         110
       ],
       "flags": {},
-      "order": 16,
+      "order": 24,
       "mode": 0,
       "inputs": [
         {
@@ -1133,7 +1133,7 @@
           "name": "on_true",
           "shape": 7,
           "type": "INT",
-          "link": 283
+          "link": 315
         },
         {
           "name": "switch",
@@ -1153,7 +1153,7 @@
           ]
         }
       ],
-      "title": "If/Else Switch (Steps)",
+      "title": "If/Else Switch (steps — base vs Fusion)",
       "properties": {
         "Node name for S&R": "ComfySwitchNode",
         "cnr_id": "comfy-core",
@@ -1177,8 +1177,8 @@
       "id": 143,
       "type": "PrimitiveInt",
       "pos": [
-        -730,
-        5090
+        1111.2681971985696,
+        805.5353372833488
       ],
       "size": [
         270,
@@ -1197,7 +1197,7 @@
           ]
         }
       ],
-      "title": "Int (Full / base model)",
+      "title": "Int (20-step base)",
       "properties": {
         "Node name for S&R": "PrimitiveInt",
         "cnr_id": "comfy-core",
@@ -1221,8 +1221,8 @@
       "id": 144,
       "type": "PrimitiveInt",
       "pos": [
-        -730,
-        5220
+        1111.2681971985696,
+        995.535337283344
       ],
       "size": [
         270,
@@ -1237,11 +1237,11 @@
           "name": "INT",
           "type": "INT",
           "links": [
-            283
+            312
           ]
         }
       ],
-      "title": "Int (Lightning LoRA)",
+      "title": "Int (4-step Fusion)",
       "properties": {
         "Node name for S&R": "PrimitiveInt",
         "cnr_id": "comfy-core",
@@ -1265,11 +1265,11 @@
       "id": 146,
       "type": "PrimitiveBoolean",
       "pos": [
-        -1490,
-        5940
+        200,
+        1508.1856570062025
       ],
       "size": [
-        270,
+        304.6080078125,
         70
       ],
       "flags": {},
@@ -1287,7 +1287,7 @@
           ]
         }
       ],
-      "title": "Boolean (Enable 4-step Lightning LoRA)",
+      "title": "Boolean (Enable Fusion Turbo LoRA)",
       "properties": {
         "Node name for S&R": "PrimitiveBoolean",
         "cnr_id": "comfy-core",
@@ -1311,8 +1311,8 @@
       "id": 147,
       "type": "WeeLLMMiniMaxH3Pipeline",
       "pos": [
-        -1490,
-        4980
+        200,
+        234
       ],
       "size": [
         660,
@@ -1326,43 +1326,51 @@
         {
           "name": "model",
           "type": "MODEL",
+          "slot_index": 0,
           "links": [
             292,
             293,
-            294
-          ],
-          "slot_index": 0
+            294,
+            316
+          ]
         },
         {
           "name": "clip",
           "type": "CLIP",
+          "slot_index": 1,
           "links": [
             295,
-            296
-          ],
-          "slot_index": 1
+            296,
+            317
+          ]
         },
         {
           "name": "video_vae",
           "type": "VAE",
+          "slot_index": 2,
           "links": [
             297,
             298
-          ],
-          "slot_index": 2
+          ]
         },
         {
           "name": "audio_vae",
           "type": "VAE",
+          "slot_index": 3,
           "links": [
             299,
             300
-          ],
-          "slot_index": 3
+          ]
         }
       ],
+      "title": "WeeLLM streamed H3 — official Ref2VA (Fusion 4/8)",
       "properties": {
-        "Node name for S&R": "WeeLLMMiniMaxH3Pipeline"
+        "Node name for S&R": "WeeLLMMiniMaxH3Pipeline",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
       },
       "widgets_values": [
         "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
@@ -1376,8 +1384,8 @@
         true,
         false,
         "None",
-        1.0,
-        0.0,
+        1,
+        0,
         "65,20,10,5"
       ],
       "widgets_values_named": {
@@ -1392,25 +1400,24 @@
         "pin_small_modules": true,
         "verbose": false,
         "lora_name": "None",
-        "lora_strength": 1.0,
-        "lora_strength_clip": 0.0,
+        "lora_strength": 1,
+        "lora_strength_clip": 0,
         "budget_split": "65,20,10,5"
-      },
-      "title": "WeeLLM streamed H3 — official Ref2VA"
+      }
     },
     {
       "id": 148,
       "type": "WeeLLMLoraLoader",
       "pos": [
-        -1490,
-        5680
+        1050,
+        100
       ],
       "size": [
         660,
         150
       ],
       "flags": {},
-      "order": 17,
+      "order": 18,
       "mode": 0,
       "inputs": [
         {
@@ -1429,7 +1436,7 @@
           "name": "model",
           "type": "MODEL",
           "links": [
-            301
+            308
           ]
         },
         {
@@ -1438,34 +1445,39 @@
           "links": []
         }
       ],
+      "title": "WeeLLM LoRA — 4-step Fusion (pruned Lite r32)",
       "properties": {
-        "Node name for S&R": "WeeLLMLoraLoader"
+        "Node name for S&R": "WeeLLMLoraLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
       },
       "widgets_values": [
-        "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
-        1.0,
-        0.0
+        "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        1,
+        0
       ],
       "widgets_values_named": {
-        "lora_name": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
-        "strength_model": 1.0,
-        "strength_clip": 0.0
-      },
-      "title": "WeeLLM LoRA — official 4-step Ref2V turbo"
+        "lora_name": "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        "strength_model": 1,
+        "strength_clip": 0
+      }
     },
     {
       "id": 149,
       "type": "MiniMaxH3SigmaShift",
       "pos": [
-        -730,
-        4860
+        1481.2681971985703,
+        609.5353372833517
       ],
       "size": [
-        270,
+        273.0943359375,
         82
       ],
       "flags": {},
-      "order": 22,
+      "order": 27,
       "mode": 0,
       "inputs": [
         {
@@ -1483,32 +1495,37 @@
           ]
         }
       ],
+      "title": "H3 sigma shift — video 12 / audio 3",
       "properties": {
-        "Node name for S&R": "MiniMaxH3SigmaShift"
+        "Node name for S&R": "MiniMaxH3SigmaShift",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
       },
       "widgets_values": [
-        12.0,
-        3.0
+        12,
+        3
       ],
       "widgets_values_named": {
-        "shift_video": 12.0,
-        "shift_audio": 3.0
-      },
-      "title": "H3 sigma shift — video 12 / audio 3"
+        "shift_video": 12,
+        "shift_audio": 3
+      }
     },
     {
       "id": 150,
       "type": "ComfySwitchNode",
       "pos": [
-        0,
-        5370
+        2197.0605152927656,
+        1401.3235027675898
       ],
       "size": [
         270,
         110
       ],
       "flags": {},
-      "order": 18,
+      "order": 20,
       "mode": 0,
       "inputs": [
         {
@@ -1541,7 +1558,7 @@
           ]
         }
       ],
-      "title": "If/Else Switch (sampler)",
+      "title": "If/Else Switch (sampler — base vs Fusion)",
       "properties": {
         "Node name for S&R": "ComfySwitchNode",
         "ue_properties": {
@@ -1563,8 +1580,8 @@
       "id": 151,
       "type": "KSamplerSelect",
       "pos": [
-        0,
-        5280
+        1727.0605152927692,
+        1506.3235027675898
       ],
       "size": [
         370,
@@ -1583,15 +1600,299 @@
           ]
         }
       ],
-      "title": "Euler sampler — 4-step LoRA",
+      "title": "Euler sampler — Fusion 4/8-step",
       "properties": {
-        "Node name for S&R": "KSamplerSelect"
+        "Node name for S&R": "KSamplerSelect",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
       },
       "widgets_values": [
         "euler"
       ],
       "widgets_values_named": {
         "sampler_name": "euler"
+      }
+    },
+    {
+      "id": 152,
+      "type": "WeeLLMLoraLoader",
+      "pos": [
+        1050,
+        280
+      ],
+      "size": [
+        660,
+        150
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 316
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 317
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            309
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": []
+        }
+      ],
+      "title": "WeeLLM LoRA — 8-step Fusion (pruned Lite r32)",
+      "properties": {
+        "Node name for S&R": "WeeLLMLoraLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        1,
+        0
+      ],
+      "widgets_values_named": {
+        "lora_name": "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        "strength_model": 1,
+        "strength_clip": 0
+      }
+    },
+    {
+      "id": 153,
+      "type": "ComfySwitchNode",
+      "pos": [
+        1750,
+        100
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 23,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "on_false",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 308
+        },
+        {
+          "name": "on_true",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 309
+        },
+        {
+          "name": "switch",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "switch"
+          },
+          "link": 310
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "MODEL",
+          "links": [
+            311
+          ]
+        }
+      ],
+      "title": "If/Else Switch (Fusion LoRA — 4 vs 8 step)",
+      "properties": {
+        "Node name for S&R": "ComfySwitchNode",
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "switch": true
+          },
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        false
+      ],
+      "widgets_values_named": {
+        "switch": false
+      }
+    },
+    {
+      "id": 154,
+      "type": "PrimitiveBoolean",
+      "pos": [
+        520,
+        1508.1856570062025
+      ],
+      "size": [
+        304.6080078125,
+        70
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "BOOLEAN",
+          "type": "BOOLEAN",
+          "links": [
+            310,
+            314
+          ]
+        }
+      ],
+      "title": "Boolean (Use 8-step Fusion LoRA)",
+      "properties": {
+        "Node name for S&R": "PrimitiveBoolean",
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        false
+      ],
+      "widgets_values_named": {
+        "value": false
+      },
+      "color": "#322",
+      "bgcolor": "#533"
+    },
+    {
+      "id": 155,
+      "type": "ComfySwitchNode",
+      "pos": [
+        1750,
+        340
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "on_false",
+          "shape": 7,
+          "type": "INT",
+          "link": 312
+        },
+        {
+          "name": "on_true",
+          "shape": 7,
+          "type": "INT",
+          "link": 313
+        },
+        {
+          "name": "switch",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "switch"
+          },
+          "link": 314
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "INT",
+          "links": [
+            315
+          ]
+        }
+      ],
+      "title": "If/Else Switch (Fusion steps — 4 vs 8)",
+      "properties": {
+        "Node name for S&R": "ComfySwitchNode",
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "switch": true
+          },
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        false
+      ],
+      "widgets_values_named": {
+        "switch": false
+      }
+    },
+    {
+      "id": 156,
+      "type": "PrimitiveInt",
+      "pos": [
+        1750,
+        480
+      ],
+      "size": [
+        270,
+        90
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            313
+          ]
+        }
+      ],
+      "title": "Int (8-step Fusion)",
+      "properties": {
+        "Node name for S&R": "PrimitiveInt",
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.1",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        8,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "value": 8,
+        "control_after_generate": "fixed"
       }
     }
   ],
@@ -1637,70 +1938,6 @@
       "AUDIO"
     ],
     [
-      270,
-      136,
-      0,
-      126,
-      1,
-      "CONDITIONING"
-    ],
-    [
-      271,
-      136,
-      1,
-      125,
-      4,
-      "LATENT"
-    ],
-    [
-      280,
-      125,
-      0,
-      122,
-      0,
-      "LATENT"
-    ],
-    [
-      281,
-      125,
-      0,
-      121,
-      0,
-      "LATENT"
-    ],
-    [
-      283,
-      144,
-      0,
-      142,
-      1,
-      "INT"
-    ],
-    [
-      284,
-      143,
-      0,
-      142,
-      0,
-      "INT"
-    ],
-    [
-      290,
-      146,
-      0,
-      141,
-      2,
-      "BOOLEAN"
-    ],
-    [
-      291,
-      146,
-      0,
-      142,
-      2,
-      "BOOLEAN"
-    ],
-    [
       260,
       130,
       0,
@@ -1717,36 +1954,28 @@
       "FLOAT"
     ],
     [
-      289,
-      142,
+      270,
+      136,
       0,
-      124,
+      126,
       1,
-      "INT"
+      "CONDITIONING"
     ],
     [
-      278,
-      137,
-      0,
+      271,
       136,
-      3,
-      "IMAGE"
-    ],
-    [
-      282,
-      139,
-      0,
-      136,
+      1,
+      125,
       4,
-      "IMAGE"
+      "LATENT"
     ],
     [
-      279,
-      138,
-      0,
+      275,
+      131,
+      1,
       136,
-      11,
-      "STRING"
+      14,
+      "INT"
     ],
     [
       276,
@@ -1765,12 +1994,76 @@
       "INT"
     ],
     [
-      275,
-      131,
-      1,
+      278,
+      137,
+      0,
       136,
-      14,
+      3,
+      "IMAGE"
+    ],
+    [
+      279,
+      138,
+      0,
+      136,
+      11,
+      "STRING"
+    ],
+    [
+      280,
+      125,
+      0,
+      122,
+      0,
+      "LATENT"
+    ],
+    [
+      281,
+      125,
+      0,
+      121,
+      0,
+      "LATENT"
+    ],
+    [
+      282,
+      139,
+      0,
+      136,
+      4,
+      "IMAGE"
+    ],
+    [
+      284,
+      143,
+      0,
+      142,
+      0,
       "INT"
+    ],
+    [
+      289,
+      142,
+      0,
+      124,
+      1,
+      "INT"
+    ],
+    [
+      290,
+      146,
+      0,
+      141,
+      2,
+      "BOOLEAN"
+    ],
+    [
+      291,
+      146,
+      0,
+      142,
+      2,
+      "BOOLEAN"
     ],
     [
       292,
@@ -1845,14 +2138,6 @@
       "VAE"
     ],
     [
-      301,
-      148,
-      0,
-      141,
-      1,
-      "MODEL"
-    ],
-    [
       302,
       141,
       0,
@@ -1899,6 +2184,86 @@
       125,
       2,
       "SAMPLER"
+    ],
+    [
+      308,
+      148,
+      0,
+      153,
+      0,
+      "MODEL"
+    ],
+    [
+      309,
+      152,
+      0,
+      153,
+      1,
+      "MODEL"
+    ],
+    [
+      310,
+      154,
+      0,
+      153,
+      2,
+      "BOOLEAN"
+    ],
+    [
+      311,
+      153,
+      0,
+      141,
+      1,
+      "MODEL"
+    ],
+    [
+      312,
+      144,
+      0,
+      155,
+      0,
+      "INT"
+    ],
+    [
+      313,
+      156,
+      0,
+      155,
+      1,
+      "INT"
+    ],
+    [
+      314,
+      154,
+      0,
+      155,
+      2,
+      "BOOLEAN"
+    ],
+    [
+      315,
+      155,
+      0,
+      142,
+      1,
+      "INT"
+    ],
+    [
+      316,
+      147,
+      0,
+      152,
+      0,
+      "MODEL"
+    ],
+    [
+      317,
+      147,
+      1,
+      152,
+      1,
+      "CLIP"
     ]
   ],
   "groups": [
@@ -1906,10 +2271,10 @@
       "id": 1,
       "title": "Models",
       "bounding": [
-        -1520,
-        4840,
-        700,
-        990
+        170,
+        200,
+        720,
+        690
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1918,10 +2283,10 @@
       "id": 2,
       "title": "Sampling",
       "bounding": [
-        -30,
-        4840,
-        690,
-        800
+        1627.060515292769,
+        1202.3235027675898,
+        1270,
+        1054
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1930,10 +2295,10 @@
       "id": 3,
       "title": "Switch Model and Settings",
       "bounding": [
-        -790,
-        4840,
-        730,
-        490
+        1020,
+        70,
+        1065,
+        1045
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1942,10 +2307,10 @@
       "id": 4,
       "title": "Decoding and create video",
       "bounding": [
-        -30,
-        5620,
-        690,
-        300
+        2769.3544361371833,
+        732.4038865577713,
+        800,
+        454
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1954,10 +2319,10 @@
       "id": 5,
       "title": "User Inputs",
       "bounding": [
-        -1520,
-        5860,
-        2190,
-        1090
+        100,
+        1202.1856570062025,
+        895,
+        1425.617237611117
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1966,10 +2331,10 @@
       "id": 6,
       "title": "Conditioning",
       "bounding": [
-        -790,
-        5350,
-        730,
-        480
+        1010.8153041984491,
+        1202.0637164300097,
+        600,
+        638
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1977,7 +2342,15 @@
   ],
   "config": {},
   "extra": {
-    "frontendVersion": "1.59.11"
+    "frontendVersion": "1.59.11",
+    "ue_links": [],
+    "ds": {
+      "scale": 0.21435888100000142,
+      "offset": [
+        2134.3474227305037,
+        469.7016226809861
+      ]
+    }
   },
   "version": 0.4
 }

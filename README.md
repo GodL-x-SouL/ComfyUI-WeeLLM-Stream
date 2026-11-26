@@ -37,11 +37,19 @@ INT8-ConvRot checkpoint with Turbo fused; do not add another Turbo LoRA.
 
 For the native Ref2VA workflow, place the official
 `minimax_h3_ref2va_pruned_int8_convrot.safetensors` in
-`models/diffusion_models/` and the 4-step Turbo LoRA
-`minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` in
-`models/loras/`. The workflow defaults to the LoRA path; switch its boolean off
-to run the 20-step base model without the LoRA file. The workflow's notes contain
-the complete download list and folder layout.
+`models/diffusion_models/`, plus the two LightX2V Turbo Fusion Lite r32 LoRAs in
+`models/loras/`:
+
+* `minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors`
+* `minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors`
+
+The workflow switches between the 4-step and 8-step Fusion LoRAs. Switch its
+Fusion boolean off to run the 20-step base model without loading either LoRA;
+if the Fusion files are not installed, also set both loader widgets to `None`.
+Full 5.22 GB pruned ComfyUI Fusion files are drop-in replacements if you have
+enough host RAM. Do not stack the LightX2V, Pika or Larry component LoRAs; the
+Fusion files already contain those updates. The workflow's notes contain the
+complete download list and folder layout.
 
 The node has separate selectors for the DiT, text encoder, video VAE and audio
 VAE. If your filenames differ, select the files in those dropdowns. Optional H3
@@ -79,15 +87,45 @@ Leave `lora_name = None` for the base model workflow. For a turbo LoRA:
 2. Keep `lora_strength = 1.0`.
 3. Keep `lora_strength_clip = 0.0` unless the LoRA documentation explicitly
    says it also patches the text encoder.
-4. Set **BasicScheduler** to the LoRA's trained step count. The bundled notes use
-   20 steps for the base model, 8 for an 8-step turbo LoRA and 4 for a 4-step
-   768p turbo LoRA.
+4. Set **BasicScheduler** to the LoRA's trained step count: 4 or 8 for the
+   LightX2V Fusion files, 20 for the base model. The bundled Ref2VA graph wires
+   those values through lazy switches.
 
 The built-in LoRA selector uses ComfyUI's ordinary merge loader. Cloned
 MODEL/CLIP patchers share the streaming runtime, so LoRA patching does not
 silently fall back to a fully resident model. The same merge path is available as
 the separate **WeeLLM LoRA Loader** node when a workflow needs to switch between
-a base model and a LoRA without editing the pipeline.
+a base model and multiple LoRA adapters without editing the pipeline.
+
+### Ref2VA Fusion LoRAs
+
+The native Ref2VA workflow uses the
+[LightX2V MiniMax-H3 Turbo Fusion](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion)
+release. It provides separate 4-step and 8-step Ref2VA LoRAs, including pruned
+variants that match this workflow's
+`minimax_h3_ref2va_pruned_int8_convrot.safetensors` DiT. Both are trained for
+`euler` sampling with video/audio flow shifts 12/3.
+
+| steps | Pruned Lite r32 ComfyUI file | Pruned Full ComfyUI file |
+| --- | --- | --- |
+| 4 | `minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors` (819 MB) | `minimax_h3_ref2v_turbo_fusion_4step_v1.0_pruned_comfyui.safetensors` (5.22 GB) |
+| 8 | `minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors` (819 MB) | `minimax_h3_ref2v_turbo_fusion_8step_v1.0_pruned_comfyui.safetensors` (5.22 GB) |
+
+The bundled workflow defaults to the pruned Lite r32 files to keep host RAM low.
+Download them from the Fusion repo's `pruned/` folder and place them directly in
+`models/loras/`. Use the pruned files with the pruned ref2va DiT; if you change
+the pipeline to a non-pruned checkpoint, use the regular ComfyUI files from the
+repo root instead. Install both files if you want the step switch to work without
+editing the graph, because ComfyUI validates both loader widgets. If you only
+have one file, set the unused loader's `lora_name` to `None`. The full files are
+drop-in replacements: replace the filename in each **WeeLLM LoRA Loader**. Use
+strength `1.0` for the model and `0.0` for the CLIP. These are already fused
+LoRAs, so do not add the LightX2V, Pika Ref2VA Flex or Larry Turbo v4 component
+adapters on top.
+
+The TenStrip Ref2VA graph is intentionally unchanged. Its
+`10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors` checkpoint already has
+Turbo fused, so adding a Fusion LoRA would stack two turbo adapters.
 
 For the pruned-base `minimax_h3_turbo_v4_step600_ema.safetensors` checkpoint,
 install [ComfyUI-MiniMax-H3-Turbo](https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo)
@@ -103,7 +141,7 @@ Five ready-to-use graphs are included:
 | --- | --- |
 | `workflows/minimax_h3_image_to_video_turbo6.json` | recommended I2V: six-step Turbo v4 with `character.png`, resolution selector and automatic aspect-ratio-safe center crop |
 | `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended TenStrip Ref2VA: hybrid INT8 checkpoint, `character_A.png`, 0.4 MP / 864x480, four steps, no extra LoRA |
-| `workflows/minimax_h3_reference_to_video_ref2va_turbo4.json` | native two-reference Ref2VA: official ref2va INT8 checkpoint, lazy 20-step base / 4-step Turbo LoRA switch, 864x480 / 5 s |
+| `workflows/minimax_h3_reference_to_video_ref2va_turbo4.json` | native two-reference Ref2VA: official ref2va INT8 checkpoint, lazy 20-step base / 4-step or 8-step LightX2V Fusion LoRA switch, 864x480 / 5 s |
 | `workflows/minimax_h3_image_to_video.json` | base first/last-frame-to-video with native audio |
 | `workflows/minimax_h3_text_to_video.json` | base text-to-video with native audio |
 
@@ -111,15 +149,15 @@ The native Ref2VA graph is ComfyUI's reference-to-video template adapted to this
 pack. It keeps the official `minimax_h3_ref2va_pruned_int8_convrot.safetensors`
 DiT and uses two reference images, `red_superboy_on_city_roof.png` and
 `mecha_dragon_lightning.png`; copy both into ComfyUI's `input/` folder or upload
-them in the two `LoadImage` nodes. The lazy **Boolean (Enable 4-step Lightning
-LoRA)** switch selects between the base model at 20 steps and the official
-`minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` LoRA at four steps,
-merged by **WeeLLM LoRA Loader**. It uses FP16, a 13312 MB resident budget,
+them in the two `LoadImage` nodes. The lazy **Boolean (Enable Fusion Turbo LoRA)**
+switch selects between the base model at 20 steps and the LightX2V Fusion path.
+Inside the Fusion path, **Boolean (Use 8-step Fusion LoRA)** selects the 8-step
+LoRA when on and the 4-step LoRA when off. Both Fusion paths use `euler`; the
+20-step base path uses `res_multistep`. It uses FP16, a 13312 MB resident budget,
 7168 MB host RAM, `prefetch = False`, 864x480, 124 frames (~5.2 s), `simple`,
-seed 42, and the native 12/3 H3 sigma shift. The 20-step base path uses
-`res_multistep`; the 4-step LoRA path uses `euler`, matching the official Ref2VA
-Turbo recipe. The complete model links and folder layout are in the workflow
-notes.
+seed 42, and the native 12/3 H3 sigma shift. The default files are the pruned
+Lite r32 ComfyUI builds; full 5.22 GB pruned files can be selected instead. The
+complete model links and folder layout are in the workflow notes.
 
 The Turbo I2V graph requires the companion node described above. Copy the bundled
 `character.png` into ComfyUI's `input/` folder, or upload it and select it in the
@@ -212,9 +250,12 @@ activity.
 
 * Python compilation, CPU streaming regression tests and ComfyUI registry
   schema checks pass for the bundled H3 workflows.
-* The native Ref2VA graph was structurally validated against the current
-  ComfyUI MiniMax-H3 node schemas. Its official 19.53 GB ref2va checkpoint was
-  not available in this workspace for an end-to-end run.
+* The native Ref2VA graph, including its 4-step/8-step Fusion LoRA switches, was
+  structurally validated against the current ComfyUI MiniMax-H3 node schemas. The
+  pruned Fusion LoRA headers were also checked: they declare
+  `minimax_h3_ref2va_pruned_int8_convrot.safetensors` as their base and use the
+  ComfyUI generic LoRA key layout. A full 19.53 GB checkpoint end-to-end run was
+  not possible in this workspace.
 * Full four-component MiniMax-H3 loading and repeated text-encoder GPU
   load/eviction cycles have been verified on a Colab T4.
 * End-to-end T4 runs completed without OOM using FP16 and `prefetch = False`:
