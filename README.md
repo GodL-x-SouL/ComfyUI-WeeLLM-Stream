@@ -30,10 +30,18 @@ Place these files under your ComfyUI `models/` directory:
 | Video VAE | `minimax_h3_video_vae_int8_convrot.safetensors` | `models/vae/` |
 | Audio VAE | `minimax_h3_audio_vae_fp32.safetensors` | `models/vae/` |
 
-For the bundled Ref2VA workflow, also place
+For the TenStrip Ref2VA workflow, also place
 `10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors` in
 `models/diffusion_models/` and select it as the DiT. It is a native MiniMax-H3
 INT8-ConvRot checkpoint with Turbo fused; do not add another Turbo LoRA.
+
+For the native Ref2VA workflow, place the official
+`minimax_h3_ref2va_pruned_int8_convrot.safetensors` in
+`models/diffusion_models/` and the 4-step Turbo LoRA
+`minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` in
+`models/loras/`. The workflow defaults to the LoRA path; switch its boolean off
+to run the 20-step base model without the LoRA file. The workflow's notes contain
+the complete download list and folder layout.
 
 The node has separate selectors for the DiT, text encoder, video VAE and audio
 VAE. If your filenames differ, select the files in those dropdowns. Optional H3
@@ -77,7 +85,9 @@ Leave `lora_name = None` for the base model workflow. For a turbo LoRA:
 
 The built-in LoRA selector uses ComfyUI's ordinary merge loader. Cloned
 MODEL/CLIP patchers share the streaming runtime, so LoRA patching does not
-silently fall back to a fully resident model.
+silently fall back to a fully resident model. The same merge path is available as
+the separate **WeeLLM LoRA Loader** node when a workflow needs to switch between
+a base model and a LoRA without editing the pipeline.
 
 For the pruned-base `minimax_h3_turbo_v4_step600_ema.safetensors` checkpoint,
 install [ComfyUI-MiniMax-H3-Turbo](https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo)
@@ -87,14 +97,29 @@ injection and fused-INT8 FC2 handling that the ordinary merge path does not.
 
 ## Workflows
 
-Four ready-to-use graphs are included:
+Five ready-to-use graphs are included:
 
 | workflow | task |
 | --- | --- |
 | `workflows/minimax_h3_image_to_video_turbo6.json` | recommended I2V: six-step Turbo v4 with `character.png`, resolution selector and automatic aspect-ratio-safe center crop |
-| `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended Ref2VA: TenStrip hybrid INT8 checkpoint, `character_A.png`, 0.4 MP / 864x480, four steps, no extra LoRA |
+| `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended TenStrip Ref2VA: hybrid INT8 checkpoint, `character_A.png`, 0.4 MP / 864x480, four steps, no extra LoRA |
+| `workflows/minimax_h3_reference_to_video_ref2va_turbo4.json` | native two-reference Ref2VA: official ref2va INT8 checkpoint, lazy 20-step base / 4-step Turbo LoRA switch, 864x480 / 5 s |
 | `workflows/minimax_h3_image_to_video.json` | base first/last-frame-to-video with native audio |
 | `workflows/minimax_h3_text_to_video.json` | base text-to-video with native audio |
+
+The native Ref2VA graph is ComfyUI's reference-to-video template adapted to this
+pack. It keeps the official `minimax_h3_ref2va_pruned_int8_convrot.safetensors`
+DiT and uses two reference images, `red_superboy_on_city_roof.png` and
+`mecha_dragon_lightning.png`; copy both into ComfyUI's `input/` folder or upload
+them in the two `LoadImage` nodes. The lazy **Boolean (Enable 4-step Lightning
+LoRA)** switch selects between the base model at 20 steps and the official
+`minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` LoRA at four steps,
+merged by **WeeLLM LoRA Loader**. It uses FP16, a 13312 MB resident budget,
+7168 MB host RAM, `prefetch = False`, 864x480, 124 frames (~5.2 s), `simple`,
+seed 42, and the native 12/3 H3 sigma shift. The 20-step base path uses
+`res_multistep`; the 4-step LoRA path uses `euler`, matching the official Ref2VA
+Turbo recipe. The complete model links and folder layout are in the workflow
+notes.
 
 The Turbo I2V graph requires the companion node described above. Copy the bundled
 `character.png` into ComfyUI's `input/` folder, or upload it and select it in the
@@ -104,7 +129,7 @@ both an `ImageScale` center crop and the H3 canvas, so replacing the portrait wi
 another aspect ratio no longer stretches the character. The default 0.4 MP 16:9
 selection is 864x480; choose another aspect ratio or pixel budget in the selector.
 
-The Ref2VA graph loads `10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors`
+The TenStrip Ref2VA graph loads `10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors`
 directly and deliberately has no LoRA node: the Turbo delta is already fused into
 that checkpoint. It uses the bundled `character_A.png` as one `<Picture 1>`
 reference, native `MiniMaxH3ReferenceToVideo`, video/audio shifts 12/3, `lcm` with
@@ -187,6 +212,9 @@ activity.
 
 * Python compilation, CPU streaming regression tests and ComfyUI registry
   schema checks pass for the bundled H3 workflows.
+* The native Ref2VA graph was structurally validated against the current
+  ComfyUI MiniMax-H3 node schemas. Its official 19.53 GB ref2va checkpoint was
+  not available in this workspace for an end-to-end run.
 * Full four-component MiniMax-H3 loading and repeated text-encoder GPU
   load/eviction cycles have been verified on a Colab T4.
 * End-to-end T4 runs completed without OOM using FP16 and `prefetch = False`:
