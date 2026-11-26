@@ -90,13 +90,16 @@ def _auto_budget_bytes(device, override_mb):
         if total and budget >= total:
             LOG.warning(
                 "WeeLLM stream: vram_budget_mb=%d does not fit in %.0f MB of VRAM; "
-                "using 90%% of total instead", override_mb, total / 2**20,
+                "using 50%% of total instead", override_mb, total / 2**20,
             )
-            return int(total * 0.9)
+            return int(total * 0.5)
         return budget
     if not total:
         return 2 * 2**30
-    return int(total * 0.8)
+    # Video transformers need several GB of working memory for activations
+    # even when every weight is streamed. Half the card is a safe default;
+    # the old 80% left a 16 GB T4 with no room for the H3 working set.
+    return int(total * 0.5)
 
 
 def _ram_budget_bytes(override_mb):
@@ -239,10 +242,10 @@ class WeeLLMStreamLoader:
                 "unet_name": (folder_paths.get_filename_list("diffusion_models"),),
                 "weight_dtype": (WEIGHT_DTYPES, {"advanced": True}),
                 "vram_budget_mb": ("INT", {
-                    "default": 14336, "min": 0, "max": 262144, "step": 256,
-                    "tooltip": "Resident transformer weight budget in MB. 14336 is a "
-                               "Colab T4. 0 = auto (80% of total VRAM); values above "
-                               "the card fall back to 90% of total VRAM.",
+                    "default": 0, "min": 0, "max": 262144, "step": 256,
+                    "tooltip": "Resident transformer weight budget in MB. 0 = auto "
+                               "(50% of total VRAM, leaving room for activations); "
+                               "values above the card fall back to 50%.",
                 }),
                 "ram_budget_mb": ("INT", {
                     "default": 7168, "min": 0, "max": 262144, "step": 256,
@@ -317,10 +320,10 @@ class WeeLLMStreamPatcherNode:
             "required": {
                 "model": ("MODEL",),
                 "vram_budget_mb": ("INT", {
-                    "default": 14336, "min": 0, "max": 262144, "step": 256,
-                    "tooltip": "Resident transformer weight budget in MB. 14336 is a "
-                               "Colab T4. 0 = auto (80% of total VRAM); values above "
-                               "the card fall back to 90% of total VRAM.",
+                    "default": 0, "min": 0, "max": 262144, "step": 256,
+                    "tooltip": "Resident transformer weight budget in MB. 0 = auto "
+                               "(50% of total VRAM, leaving room for activations); "
+                               "values above the card fall back to 50%.",
                 }),
                 "ram_budget_mb": ("INT", {
                     "default": 7168, "min": 0, "max": 262144, "step": 256,
@@ -667,9 +670,10 @@ class WeeLLMMiniMaxH3Pipeline:
                 ),
                 "weight_dtype": (WEIGHT_DTYPES, {"advanced": True}),
                 "vram_budget_mb": ("INT", {
-                    "default": 14336, "min": 0, "max": 262144, "step": 256,
+                    "default": 0, "min": 0, "max": 262144, "step": 256,
                     "tooltip": "Total resident weight budget for all four components "
-                               "in MB. 14336 is a Colab T4. 0 = auto (80% of total VRAM).",
+                               "in MB. 0 = auto (50% of total VRAM); 8192 fits a "
+                               "16 GB Colab T4 at 864x480 with 124 frames.",
                 }),
                 "ram_budget_mb": ("INT", {
                     "default": 7168, "min": 0, "max": 262144, "step": 256,

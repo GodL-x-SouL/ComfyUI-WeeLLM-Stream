@@ -57,8 +57,12 @@ turbo LoRAs go in `models/loras/` and are selected in the same node.
 
 ### Colab defaults
 
-* `vram_budget_mb = 14336`: total resident weight budget across all four
-  components.
+* `vram_budget_mb = 0`: total resident weight budget across all four
+  components. `0` uses half of the card, about 7.3 GB on a 16 GB T4. The
+  bundled H3 workflows use an explicit `8192`, which leaves roughly 5-6 GB for
+  H3's fp32 activations at 864x480 and 124 frames. The older 13312-14336 MB
+  settings left almost no activation headroom on a 16 GB T4 and can fail with
+  `CUDA out of memory` during the first denoise step.
 * `ram_budget_mb = 7168`: total host-RAM accounting for streamed block copies.
 * `budget_split = 65,20,10,5`: relative shares for DiT, text encoder, video VAE
   and audio VAE. The values are normalized, so they do not need to total 100.
@@ -69,9 +73,12 @@ turbo LoRAs go in `models/loras/` and are selected in the same node.
 * `pin_small_modules = True`: keep small DiT embeddings and norms resident. H3
   text-encoder and VAE small modules are not permanently pinned.
 
-For automatic VRAM sizing, set `vram_budget_mb` to `0`; the pack uses 80% of the
-card. A requested budget that cannot fit on the card falls back to 90% of total
-VRAM. Set `ram_budget_mb` to `0` to disable host-RAM accounting.
+For automatic VRAM sizing, set `vram_budget_mb` to `0`; the pack uses 50% of the
+card. A requested budget that cannot fit on the card also falls back to 50% of
+total VRAM. If a 16 GB T4 still runs out of memory at high resolution or frame
+counts, lower the budget further, for example to `7168`, and start ComfyUI with
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to reduce allocator
+fragmentation. Set `ram_budget_mb` to `0` to disable host-RAM accounting.
 
 File-backed safetensors blocks restored from the original mmap count as zero
 anonymous RAM. Blocks that cannot be rebuilt from the source file, including
@@ -153,15 +160,17 @@ them in the two `LoadImage` nodes. The lazy **Boolean (Enable Fusion Turbo LoRA)
 switch selects between the base model at 20 steps and the LightX2V Fusion path.
 Inside the Fusion path, **Boolean (Use 8-step Fusion LoRA)** selects the 8-step
 LoRA when on and the 4-step LoRA when off. Both Fusion paths use `euler`; the
-20-step base path uses `res_multistep`. It uses FP16, a 13312 MB resident budget,
-7168 MB host RAM, `prefetch = False`, 864x480, 124 frames (~5.2 s), `simple`,
-seed 42, and the native 12/3 H3 sigma shift. The default files are the pruned
-Lite r32 ComfyUI builds; full 5.22 GB pruned files can be selected instead. The
-complete model links and folder layout are in the workflow notes.
+20-step base path uses `res_multistep`. It uses FP16, an 8192 MB resident
+budget, 7168 MB host RAM, `prefetch = False`, 864x480, 124 frames (~5.2 s),
+`simple`, seed 42, and the native 12/3 H3 sigma shift. The default files are the
+pruned Lite r32 ComfyUI builds; full 5.22 GB pruned files can be selected
+instead. The complete model links and folder layout are in the workflow notes.
+The 8192 MB budget is deliberate: at 864x480 and 124 frames the H3 fp32 working
+set needs several GB, so a 13312-14336 MB weight budget OOMs on a 16 GB T4.
 
 The Turbo I2V graph requires the companion node described above. Copy the bundled
 `character.png` into ComfyUI's `input/` folder, or upload it and select it in the
-`LoadImage` node. It uses FP16, a 13312 MB resident budget, 7168 MB host RAM,
+`LoadImage` node. It uses FP16, an 8192 MB resident budget, 7168 MB host RAM,
 `prefetch = False`, `simple`, six steps and seed 42. `ResolutionSelector` drives
 both an `ImageScale` center crop and the H3 canvas, so replacing the portrait with
 another aspect ratio no longer stretches the character. The default 0.4 MP 16:9
@@ -266,6 +275,12 @@ activity.
   resident budget. The log confirmed 158 bypass adapters, 50 fused-INT8 FC2
   merges and 51 ADALN injections. CUDA trimmed its allocation pool during the
   run but did not OOM; native-resolution frame checks preserved the subject.
+* The native Ref2VA graph at 864x480 and 124 frames is heavier than those test
+  runs. On a 16 GB T4, a 13312 MB weight budget left only ~1.2 GiB free when
+  the first denoise step needed a 1.9 GiB SwiGLU activation and hit CUDA OOM.
+  The bundled workflows now use 8192 MB, which keeps roughly 5-6 GB free for
+  activations. If it still OOMs, lower the budget further (for example 7168)
+  and use `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
 * The one-step I2V smoke run preserved the reference subject. One-step base-model
   T2V remained dark and low-detail, so these runs validate execution, not final
   visual quality or the recommended 20-step output.
