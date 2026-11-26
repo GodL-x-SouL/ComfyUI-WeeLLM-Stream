@@ -254,8 +254,8 @@ activity.
   structurally validated against the current ComfyUI MiniMax-H3 node schemas. The
   pruned Fusion LoRA headers were also checked: they declare
   `minimax_h3_ref2va_pruned_int8_convrot.safetensors` as their base and use the
-  ComfyUI generic LoRA key layout. A full 19.53 GB checkpoint end-to-end run was
-  not possible in this workspace.
+  ComfyUI generic LoRA key layout. The DiT loader now accepts the ref2va
+  checkpoint's unprefixed key layout; a full generation run is still unverified.
 * Full four-component MiniMax-H3 loading and repeated text-encoder GPU
   load/eviction cycles have been verified on a Colab T4.
 * End-to-end T4 runs completed without OOM using FP16 and `prefetch = False`:

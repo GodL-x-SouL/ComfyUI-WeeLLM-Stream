@@ -510,7 +510,14 @@ def _load_h3_dit(dit_name, weight_dtype):
         sd, metadata = comfy.utils.convert_old_quants(sd, "", metadata=metadata)
 
     prefix = comfy.model_detection.unet_prefix_from_state_dict(sd)
-    sd = comfy.utils.state_dict_prefix_replace(sd, {prefix: ""}, filter_keys=True)
+    stripped_sd = comfy.utils.state_dict_prefix_replace(
+        sd, {prefix: ""}, filter_keys=True,
+    )
+    # Some H3 checkpoints (for example the pruned Ref2VA build) have no
+    # common prefix. ``unet_prefix_from_state_dict`` still reports "model.",
+    # so keep the original state dict when stripping would remove everything.
+    if stripped_sd:
+        sd = stripped_sd
     if custom_operations is None:
         sd, metadata = comfy.utils.convert_old_quants(sd, "", metadata=metadata)
 
