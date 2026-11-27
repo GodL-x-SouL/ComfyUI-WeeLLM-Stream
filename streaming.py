@@ -23,6 +23,7 @@ import contextlib
 import logging
 import queue
 import threading
+import time
 import weakref
 
 import torch
@@ -484,16 +485,19 @@ class StreamRuntime:
             with self._lock:
                 hits_before = self._hits
                 misses_before = self._misses
+            started = time.perf_counter()
             with _without_native_malloc_graph():
                 result = original(*args, **kwargs)
+            elapsed = time.perf_counter() - started
             with self._lock:
                 hits = self._hits - hits_before
                 misses = self._misses - misses_before
             total = hits + misses
             if total:
                 LOG.info(
-                    "WeeLLM stream: forward cache %d/%d hits (%.0f%%), %d misses",
-                    hits, total, 100.0 * hits / total, misses,
+                    "WeeLLM stream: forward cache %d/%d hits (%.0f%%), %d misses "
+                    "in %.1f s",
+                    hits, total, 100.0 * hits / total, misses, elapsed,
                 )
             return result
 

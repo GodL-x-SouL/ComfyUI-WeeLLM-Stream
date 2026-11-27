@@ -276,7 +276,15 @@ There are no additional pip requirements and no WeeLLM runtime dependency.
   ComfyUI's normal unload path releases streamed VRAM.
 
 Set `verbose = True` to log stream-unit installation, prefetch and eviction
-activity.
+activity. Each denoise forward also logs a one-line cache summary, for example:
+
+```text
+WeeLLM stream: forward cache 18/58 hits (31%), 40 misses in 214.3 s
+```
+
+The first step is all misses because the cache starts empty. Later steps should
+show a stable hit count; if the count falls toward zero, the prefix is being
+evicted and the budget or split is wrong.
 
 ## Validation status and limits
 
