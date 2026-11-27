@@ -629,6 +629,12 @@ class StreamRuntime:
             restored = False
             try:
                 self._sync_unit(unit)
+                # A forward returns after launching kernels, not after they
+                # finish. Wait for the queued work before restoring the CPU
+                # weights, otherwise the prefetch stream could reuse the freed
+                # VRAM while those kernels are still reading it.
+                if _is_cuda(self.device):
+                    torch.cuda.current_stream(self.device).synchronize()
                 self._restore_patched(unit)
                 # Restore quantized wrappers before the move so .to(cpu) reuses
                 # the mmap-backed packed data instead of copying it to RAM.
