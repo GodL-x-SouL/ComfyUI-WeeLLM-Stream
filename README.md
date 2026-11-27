@@ -64,9 +64,14 @@ turbo LoRAs go in `models/loras/` and are selected in the same node.
   settings left almost no activation headroom on a 16 GB T4 and can fail with
   `CUDA out of memory` during the first denoise step.
 * `ram_budget_mb = 7168`: total host-RAM accounting for streamed block copies.
-* `budget_split = 65,20,10,5`: relative shares for DiT, text encoder, video VAE
+* `budget_split = 85,8,4,3`: relative shares for DiT, text encoder, video VAE
   and audio VAE. The values are normalized, so they do not need to total 100.
-* `prefetch = True`: copy the next block on a side CUDA stream.
+  The DiT runs on every sampling step, so it gets most of the cache. The text
+  encoder and both VAEs run once per prompt and only need enough room for one
+  block plus prefetch.
+* `prefetch = True`: copy the next block on a side CUDA stream while the
+  current block computes. On a disk-bound T4 this overlaps most of the next
+  block's read with the current block's compute.
 * `weight_dtype = fp16` in the bundled workflows. The H3 loader also selects
   FP16 automatically for `default` on CUDA devices without native BF16 support,
   including the T4.
@@ -82,6 +87,13 @@ high resolution or frame counts, lower the budget further, for example to
 `7168`, and start ComfyUI with
 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to reduce allocator
 fragmentation. Set `ram_budget_mb` to `0` to disable host-RAM accounting.
+
+On a 16 GB T4, the native Ref2VA graph is mostly disk-read bound: each sampling
+step re-reads the blocks that do not fit in the weight cache. The 8192 MB budget
+with the 85% DiT share keeps about 7 GB of the 19.5 GB DiT resident, using the
+VRAM that a 65% split left idle. The first measured Ref2VA run peaked at about
+6.5 GB of VRAM with the older 65,20,10,5 split and prefetch off; the new split
+and prefetch use that headroom without touching the activation reserve.
 
 File-backed safetensors blocks restored from the original mmap count as zero
 anonymous RAM. Blocks that cannot be rebuilt from the source file, including
@@ -164,17 +176,20 @@ switch selects between the base model at 20 steps and the LightX2V Fusion path.
 Inside the Fusion path, **Boolean (Use 8-step Fusion LoRA)** selects the 8-step
 LoRA when on and the 4-step LoRA when off. Both Fusion paths use `euler`; the
 20-step base path uses `res_multistep`. It uses FP16, an 8192 MB resident
-budget, 7168 MB host RAM, `prefetch = False`, 864x480, 124 frames (~5.2 s),
-`simple`, seed 42, and the native 12/3 H3 sigma shift. The default files are the
-pruned Lite r32 ComfyUI builds; full 5.22 GB pruned files can be selected
-instead. The complete model links and folder layout are in the workflow notes.
-The 8192 MB budget is deliberate: at 864x480 and 124 frames the H3 fp32 working
-set needs several GB, so a 13312-14336 MB weight budget OOMs on a 16 GB T4.
+budget, 7168 MB host RAM, `prefetch = True`, an `85,8,4,3` split, 864x480,
+124 frames (~5.2 s), `simple`, seed 42, and the native 12/3 H3 sigma shift. The
+default files are the pruned Lite r32 ComfyUI builds; full 5.22 GB pruned files
+can be selected instead. The complete model links and folder layout are in the
+workflow notes. The 8192 MB budget is deliberate: at 864x480 and 124 frames the
+H3 fp32 working set needs several GB, so a 13312-14336 MB weight budget OOMs on
+a 16 GB T4. Within that budget, the DiT gets 85% because it is the only
+component that runs on every step.
 
 The Turbo I2V graph requires the companion node described above. Copy the bundled
 `character.png` into ComfyUI's `input/` folder, or upload it and select it in the
 `LoadImage` node. It uses FP16, an 8192 MB resident budget, 7168 MB host RAM,
-`prefetch = False`, `simple`, six steps and seed 42. `ResolutionSelector` drives
+`prefetch = True`, an `85,8,4,3` split, `simple`, six steps and seed 42.
+`ResolutionSelector` drives
 both an `ImageScale` center crop and the H3 canvas, so replacing the portrait with
 another aspect ratio no longer stretches the character. The default 0.4 MP 16:9
 selection is 864x480; choose another aspect ratio or pixel budget in the selector.
@@ -241,9 +256,14 @@ There are no additional pip requirements and no WeeLLM runtime dependency.
 * Recursive block containers are expanded into stream units, including nested
   transformer layers, text-encoder layers and VAE encoder/decoder blocks.
 * A pre-forward hook materializes a unit on the execution device. A side stream
-  may prefetch the next unit while the current one runs.
-* Post-forward hooks maintain an LRU residency set and evict units when the VRAM
-  budget is exceeded.
+  prefetches the next unit while the current one runs.
+* Blocks are evicted newest-first, so the earliest blocks stay resident and act
+  as a prefix cache. A transformer visits its blocks in the same order on every
+  denoise step, so those early blocks are hits at the start of the next step.
+  Plain LRU would evict them just before they are reused and score zero hits.
+* The post-forward hook evicts the block that just ran when prefetch has pushed
+  the resident set over budget. It does not evict the prefetched next block or
+  the stable prefix.
 * Evicted plain safetensors weights are restored from the original mmap. Packed
   ComfyUI quantized tensors retain their source-backed packed storage when
   possible; otherwise they keep a counted CPU copy.
@@ -270,9 +290,10 @@ activity.
   checkpoint's unprefixed key layout; a full generation run is still unverified.
 * Full four-component MiniMax-H3 loading and repeated text-encoder GPU
   load/eviction cycles have been verified on a Colab T4.
-* End-to-end T4 runs completed without OOM using FP16 and `prefetch = False`:
-  256x256/22-frame T2V in 172.59 s, 256x256/22-frame I2V in 180.27 s, and
-  832x480/73-frame T2V in 365.52 s. Each produced H.264 video with stereo AAC.
+* Older end-to-end T4 runs completed without OOM using FP16 and
+  `prefetch = False`: 256x256/22-frame T2V in 172.59 s, 256x256/22-frame I2V in
+  180.27 s, and 832x480/73-frame T2V in 365.52 s. Each produced H.264 video with
+  stereo AAC.
 * A six-step 832x480/73-frame I2V using `character.png` and the EMA Turbo v4
   checkpoint through `MiniMaxH3TurboLoRA` completed in 1217.9 s with a 13312 MB
   resident budget. The log confirmed 158 bypass adapters, 50 fused-INT8 FC2
@@ -287,7 +308,13 @@ activity.
 * The one-step I2V smoke run preserved the reference subject. One-step base-model
   T2V remained dark and low-detail, so these runs validate execution, not final
   visual quality or the recommended 20-step output.
-* `prefetch = True` has not yet been re-validated after the allocation-graph guard.
+* The first native Ref2VA T4 run at 864x480/124 frames completed four steps in
+  26 min with the older 8192 MB budget, `65,20,10,5` split and
+  `prefetch = False`; VRAM peaked around 6.5 GB and RAM around 8.1 GB. The
+  bundled workflows now give the DiT 85% of the budget and turn prefetch on to
+  use that idle VRAM and overlap block reads with compute. This new
+  cache/prefetch path still needs a fresh T4 run; if it errors, set
+  `prefetch = False` and use `65,20,10,5` as a fallback.
 * On a 12 GB Colab host, immediately loading another complete pipeline in the
   same ComfyUI process can OOM before the previous model objects are released.
   Free/unload models between workflows or restart ComfyUI while keeping the VM.

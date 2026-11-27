@@ -37,7 +37,7 @@ H3_DIT_PREFERRED = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
 H3_CLIP_PREFERRED = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
 H3_VIDEO_VAE_PREFERRED = "minimax_h3_video_vae_int8_convrot.safetensors"
 H3_AUDIO_VAE_PREFERRED = "minimax_h3_audio_vae_fp32.safetensors"
-H3_VRAM_SPLIT = "65,20,10,5"
+H3_VRAM_SPLIT = "85,8,4,3"
 H3_RAM_SPLIT = (0.55, 0.35, 0.08, 0.02)
 
 
@@ -166,7 +166,7 @@ def _vram_split(spec):
             except ValueError:
                 pass
     if len(values) != 4 or sum(values) <= 0:
-        return [0.65, 0.20, 0.10, 0.05]
+        return [0.85, 0.08, 0.04, 0.03]
     total = sum(values)
     return [value / total for value in values]
 
@@ -704,7 +704,12 @@ class WeeLLMMiniMaxH3Pipeline:
                     "tooltip": "Host RAM budget for all four components. File-backed "
                                "safetensors blocks count 0; only heap copies do.",
                 }),
-                "prefetch": ("BOOLEAN", {"default": True}),
+                "prefetch": ("BOOLEAN", {
+                    "default": True,
+                    "tooltip": "Copy the next block to VRAM on a side stream while "
+                               "the current block computes. Can use one extra block "
+                               "of VRAM.",
+                }),
                 "pin_small_modules": ("BOOLEAN", {
                     "default": True,
                     "tooltip": "Keep small embeddings/norms of the DiT resident.",
@@ -727,7 +732,9 @@ class WeeLLMMiniMaxH3Pipeline:
                     "default": H3_VRAM_SPLIT,
                     "advanced": True,
                     "tooltip": "Percent of vram_budget_mb for DiT,TE,video VAE,audio "
-                               "VAE. Default 65,20,10,5.",
+                               "VAE. Default 85,8,4,3: the DiT runs every sampling "
+                               "step, while the TE and VAEs run once, so most of the "
+                               "cache should go to the DiT.",
                 }),
             },
         }

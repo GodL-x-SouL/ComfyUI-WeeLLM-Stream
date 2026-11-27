@@ -24,10 +24,10 @@
         "Node name for S&R": "MarkdownNote"
       },
       "widgets_values": [
-        "## MiniMax H3 — first/last frame to video with audio\n\nThis pack streams the **DiT, Qwen3-VL text encoder, video VAE and audio VAE** by layer. No separate WeeLLM or WeeLLM-Enhanced install is required.\n\n1. Put the four H3 files in the folders shown in the README.\n2. Upload a first frame and a last frame; the LoadImage nodes default to `first_frame.png` and `last_frame.png`.\n3. Use matching 16:9 compositions. H3 stretches the first frame to 1344x768 and center-crops the last frame.\n4. Base defaults are 20 steps with no LoRA. For the 8-step turbo LoRA, select it in the WeeLLM pipeline and set BasicScheduler steps to 8. The 4-step LoRA is for 768p and needs 4 steps.\n5. Defaults target a free Colab T4: 8192 MB VRAM and 7168 MB host RAM. The `65,20,10,5` split is DiT / text encoder / video VAE / audio VAE.\n\nThe sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps before SaveVideo."
+        "## MiniMax H3 — first/last frame to video with audio\n\nThis pack streams the **DiT, Qwen3-VL text encoder, video VAE and audio VAE** by layer. No separate WeeLLM or WeeLLM-Enhanced install is required.\n\n1. Put the four H3 files in the folders shown in the README.\n2. Upload a first frame and a last frame; the LoadImage nodes default to `first_frame.png` and `last_frame.png`.\n3. Use matching 16:9 compositions. H3 stretches the first frame to 1344x768 and center-crops the last frame.\n4. Base defaults are 20 steps with no LoRA. For the 8-step turbo LoRA, select it in the WeeLLM pipeline and set BasicScheduler steps to 8. The 4-step LoRA is for 768p and needs 4 steps.\n5. Defaults target a free Colab T4: 8192 MB VRAM and 7168 MB host RAM. The `85,8,4,3` split is DiT / text encoder / video VAE / audio VAE.\n\nThe sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps before SaveVideo."
       ],
       "widgets_values_named": {
-        "text": "## MiniMax H3 — first/last frame to video with audio\n\nThis pack streams the **DiT, Qwen3-VL text encoder, video VAE and audio VAE** by layer. No separate WeeLLM or WeeLLM-Enhanced install is required.\n\n1. Put the four H3 files in the folders shown in the README.\n2. Upload a first frame and a last frame; the LoadImage nodes default to `first_frame.png` and `last_frame.png`.\n3. Use matching 16:9 compositions. H3 stretches the first frame to 1344x768 and center-crops the last frame.\n4. Base defaults are 20 steps with no LoRA. For the 8-step turbo LoRA, select it in the WeeLLM pipeline and set BasicScheduler steps to 8. The 4-step LoRA is for 768p and needs 4 steps.\n5. Defaults target a free Colab T4: 8192 MB VRAM and 7168 MB host RAM. The `65,20,10,5` split is DiT / text encoder / video VAE / audio VAE.\n\nThe sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps before SaveVideo."
+        "text": "## MiniMax H3 — first/last frame to video with audio\n\nThis pack streams the **DiT, Qwen3-VL text encoder, video VAE and audio VAE** by layer. No separate WeeLLM or WeeLLM-Enhanced install is required.\n\n1. Put the four H3 files in the folders shown in the README.\n2. Upload a first frame and a last frame; the LoadImage nodes default to `first_frame.png` and `last_frame.png`.\n3. Use matching 16:9 compositions. H3 stretches the first frame to 1344x768 and center-crops the last frame.\n4. Base defaults are 20 steps with no LoRA. For the 8-step turbo LoRA, select it in the WeeLLM pipeline and set BasicScheduler steps to 8. The 4-step LoRA is for 768p and needs 4 steps.\n5. Defaults target a free Colab T4: 8192 MB VRAM and 7168 MB host RAM. The `85,8,4,3` split is DiT / text encoder / video VAE / audio VAE.\n\nThe sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps before SaveVideo."
       },
       "title": "WeeLLM MiniMax H3"
     },
@@ -185,7 +185,7 @@
         "None",
         1.0,
         0.0,
-        "65,20,10,5"
+        "85,8,4,3"
       ],
       "widgets_values_named": {
         "dit_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
@@ -201,7 +201,7 @@
         "lora_name": "None",
         "lora_strength": 1.0,
         "lora_strength_clip": 0.0,
-        "budget_split": "65,20,10,5"
+        "budget_split": "85,8,4,3"
       },
       "title": "WeeLLM MiniMax H3 Pipeline"
     },

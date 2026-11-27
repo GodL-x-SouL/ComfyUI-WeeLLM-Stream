@@ -7,8 +7,8 @@ kernels.  This module only changes where a top-level transformer block lives
   * a block's weights are materialized right before its forward pass,
   * the next block is prefetched on a side CUDA stream while the current one
     computes,
-  * the least recently used blocks are evicted back to the offload device as
-    soon as the VRAM budget is exceeded.
+  * blocks are evicted newest-first, so the earliest blocks stay resident and
+    become a prefix cache that is hit at the start of every denoise step.
 
 Plain (non-quantized) weights are restored from the original safetensors
 mapping on install and on eviction, so blocks stay file-backed instead of
@@ -205,6 +205,7 @@ class StreamRuntime:
 
         self._resident = set()
         self._lru = collections.OrderedDict()
+        self._prefetched = set()
         self._resident_bytes = 0
         self._cpu_heap_bytes = 0
         self._cpu_file_bytes = 0
@@ -213,6 +214,8 @@ class StreamRuntime:
         self._ram_warned = False
         self._current_name = None
         self._synced_uuid = None
+        self._hits = 0
+        self._misses = 0
 
         self._lock = threading.RLock()
         self._load_lock = threading.Lock()
@@ -478,8 +481,21 @@ class StreamRuntime:
             return
 
         def apply_model(*args, **kwargs):
+            with self._lock:
+                hits_before = self._hits
+                misses_before = self._misses
             with _without_native_malloc_graph():
-                return original(*args, **kwargs)
+                result = original(*args, **kwargs)
+            with self._lock:
+                hits = self._hits - hits_before
+                misses = self._misses - misses_before
+            total = hits + misses
+            if total:
+                LOG.info(
+                    "WeeLLM stream: forward cache %d/%d hits (%.0f%%), %d misses",
+                    hits, total, 100.0 * hits / total, misses,
+                )
+            return result
 
         apply_model._weellm_stream_guard = True
         apply_model._weellm_stream_original = original
@@ -501,7 +517,14 @@ class StreamRuntime:
                 if self._current_name == _unit.name:
                     self._current_name = None
                 try:
-                    self._evict_for(0)
+                    with self._lock:
+                        over = self._resident_bytes > self.budget
+                    if over and not _unit.pinned:
+                        # Prefetch may have put the next block in VRAM before
+                        # this one finished. Evict the block that was just
+                        # used, not the prefetched one, so the prefix cache
+                        # survives the step.
+                        self._evict_unit(_unit)
                 except Exception:
                     LOG.exception("WeeLLM stream: eviction failed after %s", _unit.name)
 
@@ -528,10 +551,20 @@ class StreamRuntime:
                 self._sync_unit(unit)
                 with self._lock:
                     self._lru.move_to_end(unit.name)
+                    was_prefetched = unit.name in self._prefetched
+                    self._prefetched.discard(unit.name)
+                    if not was_prefetched:
+                        self._hits += 1
                 return
             if pending is not None:
                 pending.wait()
                 continue
+            with self._lock:
+                self._misses += 1
+            # Make room before the copy so the resident set never exceeds the
+            # budget and the post-hook does not have to evict a prefetched
+            # block. The current block is protected by _current_name.
+            self._evict_for(unit.nbytes, protect={unit.name})
             self._load_unit(unit, stream=None)
             self._sync_unit(unit)
             return
@@ -587,6 +620,7 @@ class StreamRuntime:
                     return 0
                 self._resident.discard(unit.name)
                 self._lru.pop(unit.name, None)
+                self._prefetched.discard(unit.name)
                 unit.state = "evicting"
             restored = False
             try:
@@ -699,6 +733,21 @@ class StreamRuntime:
                     _move_module_to_device(unit.module, self.device)
             self._synced_uuid = uuid
 
+    def _eviction_order(self):
+        """Yield resident units in eviction priority order.
+
+        Transformer blocks are traversed in the same order on every denoise
+        step. Evicting the newest unit first turns the residency set into a
+        prefix cache: the earliest blocks stay resident and are hits at the
+        start of the next step. Plain LRU would evict those blocks just before
+        they are reused, so a cache smaller than the model would score zero
+        hits across steps.
+        """
+        for name in reversed(self._order):
+            unit = self._units_by_name.get(name)
+            if unit is not None and not unit.pinned:
+                yield unit
+
     def _evict_for(self, need_bytes, protect=None):
         protect = set(protect or ())
         if self._current_name:
@@ -709,9 +758,8 @@ class StreamRuntime:
                 if self._resident_bytes + need_bytes <= self.budget:
                     break
                 victim = None
-                for name in list(self._lru.keys()):
-                    unit = self._units_by_name.get(name)
-                    if unit is None or name in protect or unit.pinned:
+                for unit in self._eviction_order():
+                    if unit.name in protect or unit.name not in self._resident:
                         continue
                     if unit.state != "resident":
                         continue
@@ -724,11 +772,10 @@ class StreamRuntime:
 
     def evict(self, memory_to_free=0):
         freed = 0
-        for name in list(self._lru.keys()):
+        for unit in self._eviction_order():
             if memory_to_free and freed >= memory_to_free:
                 break
-            unit = self._units_by_name.get(name)
-            if unit is None or unit.pinned:
+            if unit.name not in self._resident:
                 continue
             freed += self._evict_unit(unit)
         return freed
@@ -793,13 +840,17 @@ class StreamRuntime:
             if unit is None or unit.pinned:
                 continue
             try:
-                self._evict_for(unit.nbytes, protect={name})
                 with self._lock:
                     if unit.name in self._resident or unit.done is not None:
                         continue
-                    fits = self._resident_bytes + unit.nbytes <= self.budget
-                if not fits:
-                    continue
+                    if self._resident_bytes > self.budget:
+                        # The post-hook will evict the block that just ran.
+                        # Do not evict the stable prefix to make room.
+                        continue
+                    # This block still costs a disk read; count it as a cache
+                    # miss so the forward log shows the real prefix hit rate.
+                    self._prefetched.add(unit.name)
+                    self._misses += 1
                 with torch.cuda.device(self.device):
                     self._load_unit(unit, stream=self._stream)
                 if self.verbose:
@@ -845,12 +896,15 @@ class StreamRuntime:
             self._synced_uuid = None
             self._resident.clear()
             self._lru.clear()
+            self._prefetched.clear()
             self._resident_bytes = 0
             self._cpu_heap_bytes = 0
             self._cpu_file_bytes = 0
             self._sd_index = None
             self._source_storages = None
             self._ram_warned = False
+            self._hits = 0
+            self._misses = 0
             for unit in self.units:
                 unit.cpu_kind = "none"
                 unit.quant_snapshot = None
