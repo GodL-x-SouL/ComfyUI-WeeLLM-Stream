@@ -55,6 +55,53 @@ The node has separate selectors for the DiT, text encoder, video VAE and audio
 VAE. If your filenames differ, select the files in those dropdowns. Optional H3
 turbo LoRAs go in `models/loras/` and are selected in the same node.
 
+## MiniMax-H3-Image pipeline
+
+The **WeeLLM MiniMax H3 Image Pipeline** node streams the image sibling of the
+video checkpoints. It loads three components instead of four — the image DiT
+denoises a single latent frame and has no audio stream, so there is no audio
+VAE:
+
+| output | component |
+| --- | --- |
+| `model` | MiniMax-H3-Image DiT blocks |
+| `clip` | Qwen3-VL-32B H3 text-encoder layers (same encoder family as the video checkpoints) |
+| `image_vae` | MiniMax-H3-Image VAE, used for the reference pictures and the result |
+
+| component | default filename | folder |
+| --- | --- | --- |
+| DiT | `minimax_h3_image_pruned_int8_convrot.safetensors` | `models/diffusion_models/` |
+| Text encoder | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `models/text_encoders/` |
+| Image VAE | `minimax_h3_image_vae_fp16.safetensors` | `models/vae/` |
+
+The image model is image-to-image only: the pack ships no text-to-image
+workflow, and the bundled graph is an edit/multi-reference graph. `image_vae`
+feeds both the reference encoding and `VAEDecode`. The default `budget_split`
+is `88,8,4` for DiT, text encoder and image VAE (host-RAM split
+`0.60,0.28,0.12`), and everything else — budgets, prefetch, pinning, LoRA
+merging, streaming behaviour — works exactly as in the video pipeline.
+
+Pair the pipeline with the native **MiniMax H3 Image Conditioning** node. Its
+image slots map to the prompt tags in order: `image_0` is `<Picture 1>`,
+`image_1` is `<Picture 2>`, and so on. `<Picture 1>` is the picture to edit and
+the canvas: with width/height 0 the output follows its size after reference
+scaling (short edge clamped to 1024-2048, multiples of 32). Additional slots
+are identity/prop/scene references that the prompt addresses as `<Picture n>`.
+The distilled settings are fixed: `euler` + `simple`, 6 steps, CFG 1.0, no
+sigma-shift node (the image checkpoint carries its own PDD sigma grid) and no
+negative prompt — put everything in the positive prompt. Typical uses:
+
+* *Edit* — connect only `<Picture 1>` and describe the change: "Replace the
+  background of <Picture 1> with a sunny beach; keep the person, pose and
+  framing identical."
+* *Multi-character scene* — one image per character, prompt each as
+  `<Picture n>`; the model composes them into a single image with shared scene
+  lighting.
+* *Character sheet* — connect only `<Picture 1>`: "Create a character sheet for
+  the character in <Picture 1>: three full-body views (front, three-quarter,
+  side) plus a face close-up, plain light-gray background, neutral studio
+  lighting, identical outfit and proportions in every view."
+
 ### Colab defaults
 
 * `vram_budget_mb = 0`: total resident weight budget across all four
@@ -157,15 +204,25 @@ injection and fused-INT8 FC2 handling that the ordinary merge path does not.
 
 ## Workflows
 
-Five ready-to-use graphs are included:
+Six ready-to-use graphs are included:
 
 | workflow | task |
 | --- | --- |
+| `workflows/minimax_h3_image_edit_i2i.json` | recommended H3-Image edit: four reference slots (`image_0` is the picture to edit), auto-canvas from Picture 1, six-step distilled sampler |
 | `workflows/minimax_h3_image_to_video_turbo6.json` | recommended I2V: six-step Turbo v4 with `character.png`, resolution selector and automatic aspect-ratio-safe center crop |
 | `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended TenStrip Ref2VA: hybrid INT8 checkpoint, `character_A.png`, 0.4 MP / 864x480, four steps, no extra LoRA |
 | `workflows/minimax_h3_reference_to_video_ref2va_turbo4.json` | native two-reference Ref2VA: official ref2va INT8 checkpoint, lazy 20-step base / 4-step or 8-step LightX2V Fusion LoRA switch, 864x480 / 5 s |
 | `workflows/minimax_h3_image_to_video.json` | base first/last-frame-to-video with native audio |
 | `workflows/minimax_h3_text_to_video.json` | base text-to-video with native audio |
+
+The H3-Image edit graph defaults to the pruned INT8-ConvRot image DiT, the
+nvfp4 AWQ text encoder (the INT8-ConvRot TE build is a drop-in replacement
+selected in the pipeline dropdown), FP16, an 8192 MB resident budget, 7168 MB
+host RAM, `prefetch = True`, an `88,8,4` split, six steps and seed 42. The
+bundled `character.png` and `character_A.png` are wired as `<Picture 1>` and
+`<Picture 2>`; the notes contain the complete edit, multi-character and
+character-sheet prompt recipes. There is no text-to-image graph by design —
+every path in this pack's image workflow runs through the reference pictures.
 
 The native Ref2VA graph is ComfyUI's reference-to-video template adapted to this
 pack. It keeps the official `minimax_h3_ref2va_pruned_int8_convrot.safetensors`
@@ -230,8 +287,9 @@ The pack also exposes lower-level nodes for models outside the complete H3 path:
 | **WeeLLM LoRA Loader** | apply a LoRA to an existing streamed MODEL/CLIP |
 
 These lower-level nodes do not provide a complete pipeline-specific loader. For
-MiniMax-H3, use **WeeLLM MiniMax H3 Pipeline** so the DiT, Qwen3-VL text encoder
-and both VAEs are loaded, budgeted and installed together.
+MiniMax-H3 video checkpoints, use **WeeLLM MiniMax H3 Pipeline** so the DiT,
+Qwen3-VL text encoder and both VAEs are loaded, budgeted and installed
+together; for the image checkpoints use **WeeLLM MiniMax H3 Image Pipeline**.
 
 Native GGUF models require a separate ComfyUI-GGUF installation; ComfyUI itself
 does not parse GGUF. Safetensors formats supported by the installed ComfyUI do
@@ -290,6 +348,12 @@ evicted and the budget or split is wrong.
 
 * Python compilation, CPU streaming regression tests and ComfyUI registry
   schema checks pass for the bundled H3 workflows.
+* The H3-Image edit graph was structurally validated against the current
+  ComfyUI MiniMax-H3 node schemas, including the autogrow image slots: the
+  conditioning node's slots are `image_0`, `image_1`, ... (prompt tags
+  `<Picture 1>`, `<Picture 2>`, ...) and a bare `image_1` input name is
+  rejected by the current ComfyUI build. A full H3-Image generation run is
+  still unverified.
 * The native Ref2VA graph, including its 4-step/8-step Fusion LoRA switches, was
   structurally validated against the current ComfyUI MiniMax-H3 node schemas. The
   pruned Fusion LoRA headers were also checked: they declare

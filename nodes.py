@@ -39,6 +39,12 @@ H3_VIDEO_VAE_PREFERRED = "minimax_h3_video_vae_int8_convrot.safetensors"
 H3_AUDIO_VAE_PREFERRED = "minimax_h3_audio_vae_fp32.safetensors"
 H3_VRAM_SPLIT = "85,8,4,3"
 H3_RAM_SPLIT = (0.55, 0.35, 0.08, 0.02)
+H3_IMAGE_DIT_PREFERRED = "minimax_h3_image_pruned_int8_convrot.safetensors"
+# The image model uses the same Qwen3-VL MiniMax TE as the video checkpoints.
+H3_IMAGE_CLIP_PREFERRED = H3_CLIP_PREFERRED
+H3_IMAGE_VAE_PREFERRED = "minimax_h3_image_vae_fp16.safetensors"
+H3_IMAGE_VRAM_SPLIT = "88,8,4"
+H3_IMAGE_RAM_SPLIT = (0.60, 0.28, 0.12)
 
 
 def _model_options(weight_dtype):
@@ -156,7 +162,7 @@ def _preferred_first(files, preferred):
     return files
 
 
-def _vram_split(spec):
+def _vram_split(spec, default):
     values = []
     for token in str(spec or "").replace(":", ",").split(","):
         token = token.strip()
@@ -165,8 +171,8 @@ def _vram_split(spec):
                 values.append(max(0.0, float(token)))
             except ValueError:
                 pass
-    if len(values) != 4 or sum(values) <= 0:
-        return [0.85, 0.08, 0.04, 0.03]
+    if len(values) != len(default) or sum(values) <= 0:
+        return list(default)
     total = sum(values)
     return [value / total for value in values]
 
@@ -754,7 +760,7 @@ class WeeLLMMiniMaxH3Pipeline:
         vram_budget = _auto_budget_bytes(device, vram_budget_mb)
         vram_budget = _cap_budget_for_activations(vram_budget, device)
         ram_budget = _ram_budget_bytes(ram_budget_mb)
-        vram_parts = _split_bytes(vram_budget, _vram_split(budget_split))
+        vram_parts = _split_bytes(vram_budget, _vram_split(budget_split, [0.85, 0.08, 0.04, 0.03]))
         ram_parts = _split_bytes(ram_budget, H3_RAM_SPLIT)
 
         _attach_bytes(
@@ -790,6 +796,133 @@ class WeeLLMMiniMaxH3Pipeline:
         return (model, clip, video_vae, audio_vae)
 
 
+class WeeLLMMiniMaxH3ImagePipeline:
+    """MiniMax-H3-Image DiT + Qwen3-VL TE + image VAE, all streamed.
+
+    Image-only variant of the video pipeline: the image DiT denoises a single
+    latent frame and there is no audio stream or audio VAE. Pair it with the
+    native MiniMaxH3ImageConditioning node for edits and multi-reference
+    image generation.
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        dits = _preferred_first(_folder_files("diffusion_models"), H3_IMAGE_DIT_PREFERRED)
+        clips = _preferred_first(_folder_files("text_encoders"), H3_IMAGE_CLIP_PREFERRED)
+        vaes = _preferred_first(_folder_files("vae"), H3_IMAGE_VAE_PREFERRED)
+        loras = _folder_files("loras")
+        return {
+            "required": {
+                "dit_name": (dits, {
+                    "tooltip": "MiniMax-H3-Image DiT from models/diffusion_models.",
+                }),
+                "clip_name": (clips, {
+                    "tooltip": "Qwen3-VL-32B MiniMax-H3 text encoder from "
+                               "models/text_encoders. Same encoder family as the "
+                               "video checkpoints.",
+                }),
+                "image_vae_name": (
+                    vaes, {
+                        "tooltip": "MiniMax-H3-Image VAE from models/vae. Encodes "
+                                   "the reference pictures and decodes the result.",
+                    },
+                ),
+                "weight_dtype": (WEIGHT_DTYPES, {"advanced": True}),
+                "vram_budget_mb": ("INT", {
+                    "default": 0, "min": 0, "max": 262144, "step": 256,
+                    "tooltip": "Total resident weight budget for all three "
+                               "components in MB. 0 = auto (50% of total VRAM); "
+                               "8192 fits a 16 GB Colab T4.",
+                }),
+                "ram_budget_mb": ("INT", {
+                    "default": 7168, "min": 0, "max": 262144, "step": 256,
+                    "tooltip": "Host RAM budget for all three components. "
+                               "File-backed safetensors blocks count 0; only heap "
+                               "copies do.",
+                }),
+                "prefetch": ("BOOLEAN", {
+                    "default": True,
+                    "tooltip": "Copy the next block to VRAM on a side stream while "
+                               "the current block computes. Can use one extra block "
+                               "of VRAM.",
+                }),
+                "pin_small_modules": ("BOOLEAN", {
+                    "default": True,
+                    "tooltip": "Keep small embeddings/norms of the DiT resident.",
+                }),
+                "verbose": ("BOOLEAN", {"default": False}),
+            },
+            "optional": {
+                "lora_name": (["None"] + loras, {
+                    "tooltip": "Optional MiniMax-H3-Image LoRA, e.g. an image edit "
+                               "or character adapter.",
+                }),
+                "lora_strength": ("FLOAT", {
+                    "default": 1.0, "min": -100.0, "max": 100.0, "step": 0.01,
+                }),
+                "lora_strength_clip": ("FLOAT", {
+                    "default": 0.0, "min": -100.0, "max": 100.0, "step": 0.01,
+                    "tooltip": "Image LoRAs only target the DiT; keep 0 unless the "
+                               "LoRA card says it also patches the text encoder.",
+                }),
+                "budget_split": ("STRING", {
+                    "default": H3_IMAGE_VRAM_SPLIT,
+                    "advanced": True,
+                    "tooltip": "Percent of vram_budget_mb for DiT,TE,image VAE. "
+                               "Default 88,8,4: the DiT runs every sampling step, "
+                               "while the TE and VAE run once, so most of the cache "
+                               "should go to the DiT.",
+                }),
+            },
+        }
+
+    RETURN_TYPES = ("MODEL", "CLIP", "VAE")
+    RETURN_NAMES = ("model", "clip", "image_vae")
+    FUNCTION = "load"
+    CATEGORY = "WeeLLM"
+
+    def load(self, dit_name, clip_name, image_vae_name, weight_dtype, vram_budget_mb,
+             ram_budget_mb, prefetch, pin_small_modules, verbose,
+             lora_name="None", lora_strength=1.0, lora_strength_clip=0.0,
+             budget_split=H3_IMAGE_VRAM_SPLIT):
+        model, dit_sd = _load_h3_dit(dit_name, weight_dtype)
+
+        device = model.load_device
+        vram_budget = _auto_budget_bytes(device, vram_budget_mb)
+        vram_budget = _cap_budget_for_activations(vram_budget, device)
+        ram_budget = _ram_budget_bytes(ram_budget_mb)
+        vram_parts = _split_bytes(
+            vram_budget, _vram_split(budget_split, [0.88, 0.08, 0.04]))
+        ram_parts = _split_bytes(ram_budget, H3_IMAGE_RAM_SPLIT)
+
+        _attach_bytes(
+            model, vram_parts[0], ram_parts[0], prefetch, pin_small_modules,
+            verbose, sd=dit_sd, label="MiniMax-H3-Image DiT",
+        )
+        _install_now(model, device)
+
+        clip, clip_sd = _load_h3_clip(clip_name)
+        _attach_bytes(
+            clip.patcher, vram_parts[1], ram_parts[1], prefetch, False, verbose,
+            sd=clip_sd, label="H3 text encoder",
+        )
+        _install_now(clip.patcher, device)
+
+        vae_dtype = comfy.model_management.vae_dtype(
+            device, [torch.float16, torch.float32],
+        )
+        image_vae = _load_streamed_vae(
+            image_vae_name, vae_dtype, device, vram_parts[2], ram_parts[2],
+            prefetch, verbose, "H3 image VAE",
+        )
+        _install_now(image_vae.patcher, device)
+
+        model, clip = _apply_lora(
+            model, clip, lora_name, lora_strength, lora_strength_clip,
+        )
+        return (model, clip, image_vae)
+
+
 NODE_CLASS_MAPPINGS = {
     "WeeLLMStreamLoader": WeeLLMStreamLoader,
     "WeeLLMStreamPatcherNode": WeeLLMStreamPatcherNode,
@@ -797,6 +930,7 @@ NODE_CLASS_MAPPINGS = {
     "WeeLLMStreamVaeNode": WeeLLMStreamVaeNode,
     "WeeLLMLoraLoader": WeeLLMLoraLoader,
     "WeeLLMMiniMaxH3Pipeline": WeeLLMMiniMaxH3Pipeline,
+    "WeeLLMMiniMaxH3ImagePipeline": WeeLLMMiniMaxH3ImagePipeline,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -806,4 +940,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "WeeLLMStreamVaeNode": "WeeLLM Stream VAE",
     "WeeLLMLoraLoader": "WeeLLM LoRA Loader",
     "WeeLLMMiniMaxH3Pipeline": "WeeLLM MiniMax H3 Pipeline",
+    "WeeLLMMiniMaxH3ImagePipeline": "WeeLLM MiniMax H3 Image Pipeline",
 }

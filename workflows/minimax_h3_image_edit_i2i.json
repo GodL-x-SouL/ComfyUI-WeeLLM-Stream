@@ -1,0 +1,727 @@
+{
+  "id": "9f2c1a4d-3b7e-4f6a-8c5d-2e1b9a7f4d63",
+  "revision": 1,
+  "last_node_id": 11,
+  "last_link_id": 14,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        700,
+        470
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "widgets_values": [
+        "## MiniMax H3 Image \u2014 image edits and multi-reference generation (I2I only)\n\nStreams the MiniMax-H3-Image DiT, the Qwen3-VL text encoder and the image VAE; no WeeLLM install is required.\n\n1. Put minimax_h3_image_pruned_int8_convrot.safetensors in models/diffusion_models/, the Qwen3-VL MiniMax text encoder in models/text_encoders/ and minimax_h3_image_vae_fp16.safetensors in models/vae/. The smaller nvfp4 AWQ text encoder build also works; select whichever is installed in the pipeline dropdowns.\n2. The image slots map to the prompt tags in order: image_0 is <Picture 1>, image_1 is <Picture 2>, and so on.\n3. <Picture 1> is the picture to edit and the canvas: with width/height 0 the output follows its size after reference scaling (short edge clamped to 1024-2048, multiples of 32). Connect only <Picture 1> for plain edits.\n4. For multi-character scenes, connect each extra character/prop image as <Picture 2>, <Picture 3>, ... and address them in the prompt. Unused slots can stay empty.\n5. Character sheet from one image: connect only <Picture 1> and prompt for a multi-view sheet, e.g. 'Create a character sheet for the character in <Picture 1>: three full-body views (front, three-quarter, side) plus a face close-up, plain light-gray background, neutral studio lighting, identical outfit and proportions in every view.'\n6. The distilled setup is fixed: euler / simple / 6 steps / CFG 1.0, no sigma-shift node (the image checkpoint carries its own PDD sigma grid) and no negative prompt \u2014 put everything in the positive prompt.\n7. Pipeline defaults: FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, 88,8,4 DiT/TE/VAE split. Optional MiniMax-H3-Image LoRAs go in models/loras/ and are selected in the pipeline node."
+      ],
+      "widgets_values_named": {
+        "text": "## MiniMax H3 Image \u2014 image edits and multi-reference generation (I2I only)\n\nStreams the MiniMax-H3-Image DiT, the Qwen3-VL text encoder and the image VAE; no WeeLLM install is required.\n\n1. Put minimax_h3_image_pruned_int8_convrot.safetensors in models/diffusion_models/, the Qwen3-VL MiniMax text encoder in models/text_encoders/ and minimax_h3_image_vae_fp16.safetensors in models/vae/. The smaller nvfp4 AWQ text encoder build also works; select whichever is installed in the pipeline dropdowns.\n2. The image slots map to the prompt tags in order: image_0 is <Picture 1>, image_1 is <Picture 2>, and so on.\n3. <Picture 1> is the picture to edit and the canvas: with width/height 0 the output follows its size after reference scaling (short edge clamped to 1024-2048, multiples of 32). Connect only <Picture 1> for plain edits.\n4. For multi-character scenes, connect each extra character/prop image as <Picture 2>, <Picture 3>, ... and address them in the prompt. Unused slots can stay empty.\n5. Character sheet from one image: connect only <Picture 1> and prompt for a multi-view sheet, e.g. 'Create a character sheet for the character in <Picture 1>: three full-body views (front, three-quarter, side) plus a face close-up, plain light-gray background, neutral studio lighting, identical outfit and proportions in every view.'\n6. The distilled setup is fixed: euler / simple / 6 steps / CFG 1.0, no sigma-shift node (the image checkpoint carries its own PDD sigma grid) and no negative prompt \u2014 put everything in the positive prompt.\n7. Pipeline defaults: FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, 88,8,4 DiT/TE/VAE split. Optional MiniMax-H3-Image LoRAs go in models/loras/ and are selected in the pipeline node."
+      },
+      "title": "MiniMax H3 Image edit + multi-reference I2I"
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        40,
+        570
+      ],
+      "size": [
+        400,
+        470
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "character.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "character.png",
+        "upload": "image"
+      },
+      "title": "<Picture 1> \u2014 picture to edit"
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [
+        460,
+        570
+      ],
+      "size": [
+        400,
+        470
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            5
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "character_A.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "character_A.png",
+        "upload": "image"
+      },
+      "title": "<Picture 2> \u2014 reference"
+    },
+    {
+      "id": 4,
+      "type": "LoadImage",
+      "pos": [
+        40,
+        1070
+      ],
+      "size": [
+        400,
+        470
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "red_superboy_on_city_roof.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "red_superboy_on_city_roof.png",
+        "upload": "image"
+      },
+      "title": "<Picture 3> \u2014 reference"
+    },
+    {
+      "id": 5,
+      "type": "LoadImage",
+      "pos": [
+        460,
+        1070
+      ],
+      "size": [
+        400,
+        470
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            7
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "mecha_dragon_lightning.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "mecha_dragon_lightning.png",
+        "upload": "image"
+      },
+      "title": "<Picture 4> \u2014 reference"
+    },
+    {
+      "id": 6,
+      "type": "WeeLLMMiniMaxH3ImagePipeline",
+      "pos": [
+        920,
+        920
+      ],
+      "size": [
+        640,
+        620
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            2
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "image_vae",
+          "type": "VAE",
+          "links": [
+            3,
+            12
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WeeLLMMiniMaxH3ImagePipeline"
+      },
+      "widgets_values": [
+        "minimax_h3_image_pruned_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_image_vae_fp16.safetensors",
+        "fp16",
+        8192,
+        7168,
+        true,
+        true,
+        false,
+        "None",
+        1.0,
+        0.0,
+        "88,8,4"
+      ],
+      "widgets_values_named": {
+        "dit_name": "minimax_h3_image_pruned_int8_convrot.safetensors",
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "image_vae_name": "minimax_h3_image_vae_fp16.safetensors",
+        "weight_dtype": "fp16",
+        "vram_budget_mb": 8192,
+        "ram_budget_mb": 7168,
+        "prefetch": true,
+        "pin_small_modules": true,
+        "verbose": false,
+        "lora_name": "None",
+        "lora_strength": 1.0,
+        "lora_strength_clip": 0.0,
+        "budget_split": "88,8,4"
+      },
+      "title": "WeeLLM MiniMax H3 Image Pipeline"
+    },
+    {
+      "id": 7,
+      "type": "MiniMaxH3ImageConditioning",
+      "pos": [
+        920,
+        200
+      ],
+      "size": [
+        640,
+        380
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 3,
+          "shape": 7
+        },
+        {
+          "label": "image_0",
+          "name": "images.image_0",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "label": "image_1",
+          "name": "images.image_1",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "label": "image_2",
+          "name": "images.image_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "label": "image_3",
+          "name": "images.image_3",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            8,
+            9
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            10
+          ],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MiniMaxH3ImageConditioning"
+      },
+      "widgets_values": [
+        "Place both characters together in one scene. <Picture 1> keeps the pose and identity of its character; <Picture 2> keeps its character's identity, face and outfit. They stand side by side on a rainy neon-lit city street at night, sharing the scene's lighting and reflections, cinematic rim light, shallow depth of field, detailed skin and hair.",
+        0,
+        0
+      ],
+      "widgets_values_named": {
+        "prompt": "Place both characters together in one scene. <Picture 1> keeps the pose and identity of its character; <Picture 2> keeps its character's identity, face and outfit. They stand side by side on a rainy neon-lit city street at night, sharing the scene's lighting and reflections, cinematic rim light, shallow depth of field, detailed skin and hair.",
+        "width": 0,
+        "height": 0
+      },
+      "title": "Edit prompt + reference conditioning"
+    },
+    {
+      "id": 8,
+      "type": "ConditioningZeroOut",
+      "pos": [
+        1620,
+        330
+      ],
+      "size": [
+        300,
+        80
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "CONDITIONING",
+          "links": [
+            11
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ConditioningZeroOut"
+      },
+      "title": "No negative prompt (CFG 1.0)"
+    },
+    {
+      "id": 9,
+      "type": "KSampler",
+      "pos": [
+        1620,
+        440
+      ],
+      "size": [
+        420,
+        320
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 8
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 11
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            13
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        42,
+        "fixed",
+        6,
+        1.0,
+        "euler",
+        "simple",
+        1.0
+      ],
+      "widgets_values_named": {
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 6,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      },
+      "title": "Distilled 6-step edit sampler"
+    },
+    {
+      "id": 10,
+      "type": "VAEDecode",
+      "pos": [
+        2100,
+        440
+      ],
+      "size": [
+        240,
+        80
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 13
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            14
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 11,
+      "type": "SaveImage",
+      "pos": [
+        2400,
+        440
+      ],
+      "size": [
+        480,
+        380
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 14
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "image/MiniMax_H3_WeeLLM_ImageEdit"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "image/MiniMax_H3_WeeLLM_ImageEdit"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      6,
+      0,
+      9,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      6,
+      1,
+      7,
+      0,
+      "CLIP"
+    ],
+    [
+      3,
+      6,
+      2,
+      7,
+      1,
+      "VAE"
+    ],
+    [
+      4,
+      2,
+      0,
+      7,
+      2,
+      "IMAGE"
+    ],
+    [
+      5,
+      3,
+      0,
+      7,
+      3,
+      "IMAGE"
+    ],
+    [
+      6,
+      4,
+      0,
+      7,
+      4,
+      "IMAGE"
+    ],
+    [
+      7,
+      5,
+      0,
+      7,
+      5,
+      "IMAGE"
+    ],
+    [
+      8,
+      7,
+      0,
+      9,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      9,
+      7,
+      0,
+      8,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      10,
+      7,
+      1,
+      9,
+      3,
+      "LATENT"
+    ],
+    [
+      11,
+      8,
+      0,
+      9,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      12,
+      6,
+      2,
+      10,
+      1,
+      "VAE"
+    ],
+    [
+      13,
+      9,
+      0,
+      10,
+      0,
+      "LATENT"
+    ],
+    [
+      14,
+      10,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Reference images \u2014 image_0 is <Picture 1>, the picture to edit",
+      "bounding": [
+        20,
+        520,
+        880,
+        1050
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "WeeLLM streamed H3-Image components",
+      "bounding": [
+        900,
+        880,
+        680,
+        680
+      ],
+      "color": "#8e5f9e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Edit conditioning and sampling",
+      "bounding": [
+        900,
+        170,
+        1140,
+        620
+      ],
+      "color": "#5f8e5f",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Decode and save",
+      "bounding": [
+        2080,
+        410,
+        820,
+        440
+      ],
+      "color": "#a65d3f",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "frontendVersion": "1.59.11"
+  },
+  "version": 0.4
+}
