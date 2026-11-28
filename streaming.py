@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import gc
 import logging
 import queue
 import threading
@@ -855,6 +856,22 @@ class StreamRuntime:
 
     # ------------------------------------------------------------------- close
     def close(self):
+        # The teardown allocates heavily (evicted blocks re-wrap Parameters).
+        # ComfyUI's free_memory walks current_loaded_models with indices
+        # collected up front, and a GC pass here can fire a stale model's
+        # cleanup_models finalizer, popping list entries mid-iteration and
+        # crashing the run with an IndexError. Keep the collector out of the
+        # window; whatever it deferred collects right after.
+        gc_was_enabled = gc.isenabled()
+        if gc_was_enabled:
+            gc.disable()
+        try:
+            self._close_locked()
+        finally:
+            if gc_was_enabled:
+                gc.enable()
+
+    def _close_locked(self):
         self._stop.set()
         try:
             self._queue.put_nowait(None)
@@ -999,6 +1016,23 @@ class WeeLLMStreamPatcher(comfy.model_patcher.ModelPatcher):
 
     def is_dynamic(self):
         return False
+
+    def model_size(self):
+        """Report the streaming budget, not the checkpoint size.
+
+        ComfyUI frees VRAM for whatever a patcher reports. Reporting the full
+        checkpoint made every phase transition (VAE -> TE -> DiT) ask for more
+        memory than the card has, so free_memory fully detached another
+        streamed component mid-prompt on each phase - killing its runtime and
+        resident prefix cache, and, through a ComfyUI free_memory/finalizer
+        race, sometimes the run itself. The runtime never holds more than the
+        budget, so that is the honest requirement.
+        """
+        size = super().model_size()
+        config = getattr(self, "_weellm_config", None)
+        if config is not None:
+            return min(size, max(int(config["budget_bytes"]), 0))
+        return size
 
     def set_in_use_by_current_prompt(self, in_use):
         return None
