@@ -280,7 +280,6 @@ class StreamRuntime:
         self._install_forward_guard()
         self._install_hooks()
         if _is_cuda(device):
-            self._stream = torch.cuda.Stream(device=device)
             self._thread = threading.Thread(
                 target=self._prefetch_worker, name="weellm-stream", daemon=True,
             )
@@ -823,7 +822,7 @@ class StreamRuntime:
         return None
 
     def _schedule_prefetch(self, unit):
-        if not self.prefetch or self._stream is None:
+        if not self.prefetch:
             return
         nxt = self._next_streamed(unit)
         if nxt is None:
@@ -862,7 +861,16 @@ class StreamRuntime:
                     self._prefetched.add(unit.name)
                     self._misses += 1
                 with torch.cuda.device(self.device):
-                    self._load_unit(unit, stream=self._stream)
+                    # The side CUDA stream is deliberately not used here. Copying
+                    # weights on a second stream while the main thread samples
+                    # corrupts tensor metadata on the torch 2.14 + aimdo stack
+                    # (a later conv3d read an activation as an inference tensor
+                    # on a 16 GB T4). The blocking CPU->CUDA copy still reads
+                    # the unpinned source - and pages it in from disk - during
+                    # this call, so the disk read keeps overlapping the current
+                    # block's compute; only the short GPU write serializes onto
+                    # the default stream.
+                    self._load_unit(unit, stream=None)
                 if self.verbose:
                     LOG.info("WeeLLM stream: prefetched %s (%.0f MB)",
                              unit.name, unit.nbytes / 2**20)
