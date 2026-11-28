@@ -24,10 +24,10 @@
         "Node name for S&R": "MarkdownNote"
       },
       "widgets_values": [
-        "## MiniMax H3 \u2014 Turbo six-step I2V (recommended)\n\nThis workflow uses the EMA Turbo v4 LoRA and streams the DiT, Qwen3-VL text encoder, video VAE and audio VAE; no WeeLLM install is required.\n\n1. Install ComfyUI-MiniMax-H3-Turbo beside this pack and put minimax_h3_turbo_v4_step600_ema.safetensors in models/loras/.\n2. Copy the bundled character.png into ComfyUI/input/, or upload it and select it in LoadImage.\n3. Keep the WeeLLM pipeline lora_name at None; the MiniMaxH3TurboLoRA node applies the checkpoint after the streamed pipeline.\n4. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, simple scheduler, six steps and seed 42.\n5. Resolution Selector drives both Image Scale (center crop) and the H3 canvas. Replace the image with any aspect ratio; it is cover-cropped to the selected output size instead of being stretched.\n\nThe Turbo sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
+        "## MiniMax H3 \u2014 Turbo six-step I2V (recommended)\n\nThis workflow uses the EMA Turbo v4 LoRA and streams the DiT, Qwen3-VL text encoder, video VAE and audio VAE; no WeeLLM install is required.\n\n1. Install ComfyUI-MiniMax-H3-Turbo beside this pack and put minimax_h3_turbo_v4_step600_ema.safetensors in models/loras/.\n2. Upload your reference image or select it in the LoadImage node.\n3. Keep the WeeLLM pipeline lora_name at None; the MiniMaxH3TurboLoRA node applies the checkpoint after the streamed pipeline.\n4. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, simple scheduler, six steps and seed 42.\n5. Resolution Selector drives both Image Scale (center crop) and the H3 canvas. Replace the image with any aspect ratio; it is cover-cropped to the selected output size instead of being stretched.\n\nThe Turbo sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
       ],
       "widgets_values_named": {
-        "text": "## MiniMax H3 \u2014 Turbo six-step I2V (recommended)\n\nThis workflow uses the EMA Turbo v4 LoRA and streams the DiT, Qwen3-VL text encoder, video VAE and audio VAE; no WeeLLM install is required.\n\n1. Install ComfyUI-MiniMax-H3-Turbo beside this pack and put minimax_h3_turbo_v4_step600_ema.safetensors in models/loras/.\n2. Copy the bundled character.png into ComfyUI/input/, or upload it and select it in LoadImage.\n3. Keep the WeeLLM pipeline lora_name at None; the MiniMaxH3TurboLoRA node applies the checkpoint after the streamed pipeline.\n4. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, simple scheduler, six steps and seed 42.\n5. Resolution Selector drives both Image Scale (center crop) and the H3 canvas. Replace the image with any aspect ratio; it is cover-cropped to the selected output size instead of being stretched.\n\nThe Turbo sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
+        "text": "## MiniMax H3 \u2014 Turbo six-step I2V (recommended)\n\nThis workflow uses the EMA Turbo v4 LoRA and streams the DiT, Qwen3-VL text encoder, video VAE and audio VAE; no WeeLLM install is required.\n\n1. Install ComfyUI-MiniMax-H3-Turbo beside this pack and put minimax_h3_turbo_v4_step600_ema.safetensors in models/loras/.\n2. Upload your reference image or select it in the LoadImage node.\n3. Keep the WeeLLM pipeline lora_name at None; the MiniMaxH3TurboLoRA node applies the checkpoint after the streamed pipeline.\n4. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, simple scheduler, six steps and seed 42.\n5. Resolution Selector drives both Image Scale (center crop) and the H3 canvas. Replace the image with any aspect ratio; it is cover-cropped to the selected output size instead of being stretched.\n\nThe Turbo sampler emits one joint AV latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
       },
       "title": "Verified Turbo six-step I2V"
     },
@@ -66,11 +66,11 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "character.png",
+        "",
         "image"
       ],
       "widgets_values_named": {
-        "image": "character.png",
+        "image": "",
         "upload": "image"
       }
     },

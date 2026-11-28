@@ -18,10 +18,10 @@
         "Node name for S&R": "MarkdownNote"
       },
       "widgets_values": [
-        "## MiniMax H3 — TenStrip hybrid Ref2VA, four-step T4 workflow\n\nUses 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors directly. Turbo is already fused into the checkpoint, so no LoRA node is used.\n\n1. Put the TenStrip checkpoint in models/diffusion_models/ and the three other H3 files in the folders shown in the README.\n2. Copy character_A.png into ComfyUI/input/, or upload the character sheet and select it in LoadImage.\n3. Resolution Selector controls aspect ratio and pixel budget. 0.4 MP at 16:9 with multiple=32 produces 864x480.\n4. The native MiniMaxH3ReferenceToVideo node treats the whole sheet as <Picture 1>; no manual crop is required.\n5. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, 12/3 sigma shift, lcm + simple, four steps and seed 42.\n\nThe sampler emits one joint audio/video latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
+        "## MiniMax H3 — TenStrip hybrid Ref2VA, four-step T4 workflow\n\nUses 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors directly. Turbo is already fused into the checkpoint, so no LoRA node is used.\n\n1. Put the TenStrip checkpoint in models/diffusion_models/ and the three other H3 files in the folders shown in the README.\n2. Upload your character-sheet reference or select it in the LoadImage node.\n3. Resolution Selector controls aspect ratio and pixel budget. 0.4 MP at 16:9 with multiple=32 produces 864x480.\n4. The native MiniMaxH3ReferenceToVideo node treats the whole sheet as <Picture 1>; no manual crop is required.\n5. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, 12/3 sigma shift, lcm + simple, four steps and seed 42.\n\nThe sampler emits one joint audio/video latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
       ],
       "widgets_values_named": {
-        "text": "## MiniMax H3 — TenStrip hybrid Ref2VA, four-step T4 workflow\n\nUses 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors directly. Turbo is already fused into the checkpoint, so no LoRA node is used.\n\n1. Put the TenStrip checkpoint in models/diffusion_models/ and the three other H3 files in the folders shown in the README.\n2. Copy character_A.png into ComfyUI/input/, or upload the character sheet and select it in LoadImage.\n3. Resolution Selector controls aspect ratio and pixel budget. 0.4 MP at 16:9 with multiple=32 produces 864x480.\n4. The native MiniMaxH3ReferenceToVideo node treats the whole sheet as <Picture 1>; no manual crop is required.\n5. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, 12/3 sigma shift, lcm + simple, four steps and seed 42.\n\nThe sampler emits one joint audio/video latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
+        "text": "## MiniMax H3 — TenStrip hybrid Ref2VA, four-step T4 workflow\n\nUses 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors directly. Turbo is already fused into the checkpoint, so no LoRA node is used.\n\n1. Put the TenStrip checkpoint in models/diffusion_models/ and the three other H3 files in the folders shown in the README.\n2. Upload your character-sheet reference or select it in the LoadImage node.\n3. Resolution Selector controls aspect ratio and pixel budget. 0.4 MP at 16:9 with multiple=32 produces 864x480.\n4. The native MiniMaxH3ReferenceToVideo node treats the whole sheet as <Picture 1>; no manual crop is required.\n5. Defaults are FP16, 8192 MB VRAM, 7168 MB host RAM, prefetch on, 12/3 sigma shift, lcm + simple, four steps and seed 42.\n\nThe sampler emits one joint audio/video latent. VAEDecode and VAEDecodeAudio split it, then CreateVideo muxes native stereo audio at 24 fps."
       },
       "title": "TenStrip hybrid Ref2VA — four steps"
     },
@@ -51,9 +51,9 @@
       "properties": {
         "Node name for S&R": "LoadImage"
       },
-      "widgets_values": ["character_A.png", "image"],
+      "widgets_values": ["", "image"],
       "widgets_values_named": {
-        "image": "character_A.png",
+        "image": "",
         "upload": "image"
       }
     },

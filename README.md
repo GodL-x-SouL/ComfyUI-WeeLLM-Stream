@@ -217,8 +217,8 @@ Six ready-to-use graphs are included:
 | workflow | task |
 | --- | --- |
 | `workflows/minimax_h3_image_edit_i2i.json` | recommended H3-Image edit: four reference slots (`image_0` is the picture to edit), auto-canvas from Picture 1, six-step distilled sampler |
-| `workflows/minimax_h3_image_to_video_turbo6.json` | recommended I2V: six-step Turbo v4 with `character.png`, resolution selector and automatic aspect-ratio-safe center crop |
-| `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended TenStrip Ref2VA: hybrid INT8 checkpoint, `character_A.png`, 0.4 MP / 864x480, four steps, no extra LoRA |
+| `workflows/minimax_h3_image_to_video_turbo6.json` | recommended I2V: six-step Turbo v4, resolution selector and automatic aspect-ratio-safe center crop — load your own reference into `LoadImage` |
+| `workflows/minimax_h3_reference_to_video_turbo4.json` | recommended TenStrip Ref2VA: hybrid INT8 checkpoint, 0.4 MP / 864x480, four steps, no extra LoRA — load your own reference into `LoadImage` |
 | `workflows/minimax_h3_reference_to_video_ref2va_turbo4.json` | native two-reference Ref2VA: official ref2va INT8 checkpoint, lazy 20-step base / 4-step or 8-step LightX2V Fusion LoRA switch, 864x480 / 5 s |
 | `workflows/minimax_h3_image_to_video.json` | base first/last-frame-to-video with native audio |
 | `workflows/minimax_h3_text_to_video.json` | base text-to-video with native audio |
@@ -227,16 +227,15 @@ The H3-Image edit graph defaults to the pruned INT8-ConvRot image DiT, the
 nvfp4 AWQ text encoder (the INT8-ConvRot TE build is a drop-in replacement
 selected in the pipeline dropdown), FP16, an 8192 MB resident budget, 7168 MB
 host RAM, `prefetch = True`, an `88,8,4` split, six steps and seed 42. The
-bundled `character.png` and `character_A.png` are wired as `<Picture 1>` and
-`<Picture 2>`; the notes contain the complete edit, multi-character and
-character-sheet prompt recipes. There is no text-to-image graph by design —
+`<Picture 1>` and `<Picture 2>` slots are wired to two `LoadImage` nodes (any
+reference pictures of yours); the notes contain the complete edit,
+multi-character and character-sheet prompt recipes. There is no text-to-image graph by design —
 every path in this pack's image workflow runs through the reference pictures.
 
 The native Ref2VA graph is ComfyUI's reference-to-video template adapted to this
 pack. It keeps the official `minimax_h3_ref2va_pruned_int8_convrot.safetensors`
-DiT and uses two reference images, `red_superboy_on_city_roof.png` and
-`mecha_dragon_lightning.png`; copy both into ComfyUI's `input/` folder or upload
-them in the two `LoadImage` nodes. The lazy **Boolean (Enable Fusion Turbo LoRA)**
+DiT and uses two reference images in its `LoadImage` nodes — supply your own
+in ComfyUI's `input/` folder or upload them in the nodes. The lazy **Boolean (Enable Fusion Turbo LoRA)**
 switch selects between the base model at 20 steps and the LightX2V Fusion path.
 Inside the Fusion path, **Boolean (Use 8-step Fusion LoRA)** selects the 8-step
 LoRA when on and the 4-step LoRA when off. Both Fusion paths use `euler`; the
@@ -250,9 +249,9 @@ H3 fp32 working set needs several GB, so a 13312-14336 MB weight budget OOMs on
 a 16 GB T4. Within that budget, the DiT gets 85% because it is the only
 component that runs on every step.
 
-The Turbo I2V graph requires the companion node described above. Copy the bundled
-`character.png` into ComfyUI's `input/` folder, or upload it and select it in the
-`LoadImage` node. It uses FP16, an 8192 MB resident budget, 7168 MB host RAM,
+The Turbo I2V graph requires the companion node described above. Put your
+reference image into ComfyUI's `input/` folder, or upload it and select it in
+the `LoadImage` node. It uses FP16, an 8192 MB resident budget, 7168 MB host RAM,
 `prefetch = True`, an `85,8,4,3` split, `simple`, six steps and seed 42.
 `ResolutionSelector` drives
 both an `ImageScale` center crop and the H3 canvas, so replacing the portrait with
@@ -261,7 +260,7 @@ selection is 864x480; choose another aspect ratio or pixel budget in the selecto
 
 The TenStrip Ref2VA graph loads `10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors`
 directly and deliberately has no LoRA node: the Turbo delta is already fused into
-that checkpoint. It uses the bundled `character_A.png` as one `<Picture 1>`
+that checkpoint. It uses a `<Picture 1>` reference image of your own
 reference, native `MiniMaxH3ReferenceToVideo`, video/audio shifts 12/3, `lcm` with
 `simple`, four steps and a three-second duration. Its `ResolutionSelector` is set
 to 0.4 MP, 16:9 and `multiple = 32`, which yields 864x480. H3's video VAE compresses
@@ -383,7 +382,7 @@ evicted and the budget or split is wrong.
   `prefetch = False`: 256x256/22-frame T2V in 172.59 s, 256x256/22-frame I2V in
   180.27 s, and 832x480/73-frame T2V in 365.52 s. Each produced H.264 video with
   stereo AAC.
-* A six-step 832x480/73-frame I2V using `character.png` and the EMA Turbo v4
+* A six-step 832x480/73-frame I2V using a bundled test reference and the EMA Turbo v4
   checkpoint through `MiniMaxH3TurboLoRA` completed in 1217.9 s with a 13312 MB
   resident budget. The log confirmed 158 bypass adapters, 50 fused-INT8 FC2
   merges and 51 ADALN injections. CUDA trimmed its allocation pool during the

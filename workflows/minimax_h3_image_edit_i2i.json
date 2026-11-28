@@ -66,11 +66,11 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "character.png",
+        "",
         "image"
       ],
       "widgets_values_named": {
-        "image": "character.png",
+        "image": "",
         "upload": "image"
       },
       "title": "<Picture 1> \u2014 picture to edit"
@@ -110,11 +110,11 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "character_A.png",
+        "",
         "image"
       ],
       "widgets_values_named": {
-        "image": "character_A.png",
+        "image": "",
         "upload": "image"
       },
       "title": "<Picture 2> \u2014 reference"
@@ -154,11 +154,11 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "red_superboy_on_city_roof.png",
+        "",
         "image"
       ],
       "widgets_values_named": {
-        "image": "red_superboy_on_city_roof.png",
+        "image": "",
         "upload": "image"
       },
       "title": "<Picture 3> \u2014 reference"
@@ -198,11 +198,11 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "mecha_dragon_lightning.png",
+        "",
         "image"
       ],
       "widgets_values_named": {
-        "image": "mecha_dragon_lightning.png",
+        "image": "",
         "upload": "image"
       },
       "title": "<Picture 4> \u2014 reference"
