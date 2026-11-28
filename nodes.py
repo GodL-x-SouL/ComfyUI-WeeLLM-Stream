@@ -286,7 +286,9 @@ class WeeLLMStreamLoader:
                 }),
                 "prefetch": ("BOOLEAN", {
                     "default": True,
-                    "tooltip": "Copy the next block to VRAM on a side CUDA stream.",
+                    "tooltip": "Warm the next block in the page cache on a worker thread "
+                               "while the current block reads from disk. Does not "
+                               "touch CUDA outside the sampling thread.",
                 }),
                 "pin_small_modules": ("BOOLEAN", {
                     "default": True,
@@ -712,9 +714,9 @@ class WeeLLMMiniMaxH3Pipeline:
                 }),
                 "prefetch": ("BOOLEAN", {
                     "default": True,
-                    "tooltip": "Copy the next block to VRAM on a side stream while "
-                               "the current block computes. Can use one extra block "
-                               "of VRAM.",
+                    "tooltip": "Warm the next block in the page cache on a worker "
+                               "thread while the current block reads from disk. "
+                               "Does not touch CUDA outside the sampling thread.",
                 }),
                 "pin_small_modules": ("BOOLEAN", {
                     "default": True,
@@ -842,9 +844,9 @@ class WeeLLMMiniMaxH3ImagePipeline:
                 }),
                 "prefetch": ("BOOLEAN", {
                     "default": True,
-                    "tooltip": "Copy the next block to VRAM on a side stream while "
-                               "the current block computes. Can use one extra block "
-                               "of VRAM.",
+                    "tooltip": "Warm the next block in the page cache on a worker "
+                               "thread while the current block reads from disk. "
+                               "Does not touch CUDA outside the sampling thread.",
                 }),
                 "pin_small_modules": ("BOOLEAN", {
                     "default": True,

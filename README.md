@@ -116,9 +116,14 @@ negative prompt — put everything in the positive prompt. Typical uses:
   The DiT runs on every sampling step, so it gets most of the cache. The text
   encoder and both VAEs run once per prompt and only need enough room for one
   block plus prefetch.
-* `prefetch = True`: copy the next block on a side CUDA stream while the
-  current block computes. On a disk-bound T4 this overlaps most of the next
-  block's read with the current block's compute.
+* `prefetch = True`: read the next block ahead of time on a worker thread
+  while the current block computes, warming the OS page cache so the main
+  thread's VRAM copy hits memory instead of the drive. On a disk-bound T4
+  this overlaps most of the next block's read with the current block's
+  compute. The worker never touches CUDA or swaps module weights: doing
+  either while the main thread samples corrupts tensors on the current
+  torch 2.14 + aimdo stack (a conv3d later saw an activation as an
+  inference tensor and crashed).
 * `weight_dtype = fp16` in the bundled workflows. The H3 loader also selects
   FP16 automatically for `default` on CUDA devices without native BF16 support,
   including the T4.
@@ -313,8 +318,9 @@ There are no additional pip requirements and no WeeLLM runtime dependency.
 
 * Recursive block containers are expanded into stream units, including nested
   transformer layers, text-encoder layers and VAE encoder/decoder blocks.
-* A pre-forward hook materializes a unit on the execution device. A side stream
-  prefetches the next unit while the current one runs.
+* A pre-forward hook materializes a unit on the execution device. A worker
+  thread warms the next unit's source pages in the page cache while the
+  current one runs; the main thread performs every CUDA copy.
 * Blocks are evicted newest-first, so the earliest blocks stay resident and act
   as a prefix cache. A transformer visits its blocks in the same order on every
   denoise step, so those early blocks are hits at the start of the next step.
@@ -352,8 +358,16 @@ evicted and the budget or split is wrong.
   ComfyUI MiniMax-H3 node schemas, including the autogrow image slots: the
   conditioning node's slots are `image_0`, `image_1`, ... (prompt tags
   `<Picture 1>`, `<Picture 2>`, ...) and a bare `image_1` input name is
-  rejected by the current ComfyUI build. A full H3-Image generation run is
-  still unverified.
+  rejected by the current ComfyUI build. A full two-reference I2I edit run
+  (both references encoded, 6 DiT steps, decode, save) has since completed on
+  a 16 GB Colab T4 in 505 s with the bundled 8192 MB budget and `88,8,4`
+  split: the first sampling step scored 0/50 cache hits in 80.7 s and steps
+  2-6 a stable 14/50 (28%) in ~62 s each, and the output followed `<Picture
+  1>`'s reference-scaled canvas (768x512 input -> 1536x1024 output).
+  Streaming fixes that the run exercised: prefetch no longer touches CUDA
+  from the worker thread, and streamed patchers report their budget instead
+  of their checkpoint size, which stops ComfyUI from fully detaching one
+  streamed component on every phase transition.
 * The native Ref2VA graph, including its 4-step/8-step Fusion LoRA switches, was
   structurally validated against the current ComfyUI MiniMax-H3 node schemas. The
   pruned Fusion LoRA headers were also checked: they declare
@@ -384,9 +398,11 @@ evicted and the budget or split is wrong.
   26 min with the older 8192 MB budget, `65,20,10,5` split and
   `prefetch = False`; VRAM peaked around 6.5 GB and RAM around 8.1 GB. The
   bundled workflows now give the DiT 85% of the budget and turn prefetch on to
-  use that idle VRAM and overlap block reads with compute. This new
-  cache/prefetch path still needs a fresh T4 run; if it errors, set
-  `prefetch = False` and use `65,20,10,5` as a fallback.
+  overlap the next block's disk read with compute. The prefetch path was
+  reworked to page-cache warming after cross-thread CUDA copies corrupted
+  tensors on this build; the H3-Image I2I run above validated it. If an older
+  checkout still errors, set `prefetch = False` and use `65,20,10,5` as a
+  fallback.
 * On a 12 GB Colab host, immediately loading another complete pipeline in the
   same ComfyUI process can OOM before the previous model objects are released.
   Free/unload models between workflows or restart ComfyUI while keeping the VM.
