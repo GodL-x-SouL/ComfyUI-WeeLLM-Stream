@@ -1,3 +1,4 @@
-# No mandatory pip dependencies.
+psutil  # used by web_server.py for process / memory stats; already ships with ComfyUI
+
 # Optional: install ComfyUI-GGUF into custom_nodes for .gguf models:
 #   https://github.com/city96/ComfyUI-GGUF
