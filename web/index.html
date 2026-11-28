@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en" data-theme="mecha">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#15130f">
+  <title>WeeLLM Stream</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ff8a00' d='M32 3 59 18v28L32 61 5 46V18z'/%3E%3Cpath fill='%2315130f' d='m17 20 10 25h7l10-25h-8l-5 15-6-15z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/stream/assets/styles.css">
+  <script src="/stream/assets/app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z"/><path d="m7 8 3.2 8H12l3.2-8h-2.3L12 13.2 10.2 8H7Z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="m17 15 3 3-3 3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="1"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1"/><circle cx="9" cy="11" r="3"/><path d="M15 8h3v6h-3M6 17v3M18 17v3"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 10v4M11 10v4M15 10v4M19 10v4M6 17v3M18 17v3"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3V6Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 22 21H2L12 3Z"/><path d="M12 9v5M12 18v.1"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(1 0) scale(.92)"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-1 .5-1 1.2-1 2.2M12 17v.1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+    <symbol id="i-random" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3M18 15l3 3-3 3M3 18h3c2 0 3.5-2 5-5M14 8c1-1 2-2 4-2h3M18 3l3 3-3 3"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to console</a>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/stream" aria-label="WeeLLM Stream home">
+      <span class="brand-mark"><svg class="icon"><use href="#i-logo"/></svg></span>
+      <span class="brand-copy"><strong>WEELLM</strong><span>STREAM / GENERATION DECK</span></span>
+    </a>
+    <nav class="topnav" aria-label="Primary navigation">
+      <button class="nav-button is-active" data-view="console" type="button"><svg class="icon"><use href="#i-sliders"/></svg>Console</button>
+      <button class="nav-button" data-view="outputs" type="button"><svg class="icon"><use href="#i-grid"/></svg>Outputs</button>
+    </nav>
+    <div class="topbar-actions">
+      <span class="server-pill" id="serverPill"><span class="status-dot"></span><span id="serverPillText">CONNECTING</span></span>
+      <button class="icon-button" id="refreshAllButton" type="button" aria-label="Refresh models and libraries" title="Refresh"><svg class="icon"><use href="#i-refresh"/></svg></button>
+      <button class="icon-button" id="helpButton" type="button" aria-label="Open help" title="Help"><svg class="icon"><use href="#i-help"/></svg></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="view view-console is-active" id="consoleView" aria-label="Generation console">
+      <div class="workspace">
+        <aside class="control-rail" id="controlRail" aria-label="Generation controls">
+          <div class="rail-sticky">
+            <section class="panel pipeline-panel">
+              <div class="panel-heading">
+                <div><span class="eyebrow">01 / PIPELINE</span><h1>Generation setup</h1></div>
+                <span class="panel-index">A</span>
+              </div>
+
+              <div class="field">
+                <label class="field-label">Model family</label>
+                <div class="segmented" id="engineSwitch" role="group" aria-label="Model family">
+                  <button type="button" class="segment is-active" data-engine="h3"><svg class="icon"><use href="#i-video"/></svg>H3 Video</button>
+                  <button type="button" class="segment" data-engine="h3_image"><svg class="icon"><use href="#i-image"/></svg>H3 Image</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="modeSelect">Task mode</label>
+                <div class="mode-select" id="modeSelectWrap">
+                  <button class="mode-select-trigger" id="modeSelect" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="modeOptions">
+                    <span id="modeSelectValue">Select task mode</span>
+                    <svg class="icon select-chevron"><use href="#i-chevron"/></svg>
+                  </button>
+                  <div class="mode-options" id="modeOptions" role="listbox" aria-label="Task mode" hidden></div>
+                </div>
+                <p class="field-hint" id="modeDescription"></p>
+                <div class="inline-alert hidden" id="modeAlert" role="alert"></div>
+              </div>
+
+              <div class="section-divider"><span>MODEL STACK</span><button class="text-button" id="refreshModelsButton" type="button">Refresh</button></div>
+              <div class="model-fields" id="modelFields"></div>
+            </section>
+
+            <section class="panel prompt-panel">
+              <div class="panel-heading compact">
+                <div><span class="eyebrow">02 / DIRECTION</span><h2>Prompt</h2></div>
+                <span class="panel-index">B</span>
+              </div>
+              <div class="preset-row" id="presetRow" aria-label="Prompt presets"></div>
+              <div class="prompt-wrap">
+                <textarea id="promptInput" maxlength="12000" placeholder="Describe the scene, motion, materials, lighting and audio..."></textarea>
+                <span class="prompt-count" id="promptCount">0 / 12k</span>
+              </div>
+              <div class="prompt-footer"><span>Use <code>&lt;Picture 1&gt;</code> to address references.</span><button class="text-button" id="clearPromptButton" type="button">Clear</button></div>
+            </section>
+
+            <section class="panel input-panel" id="inputPanel">
+              <div class="panel-heading compact">
+                <div><span class="eyebrow">03 / INPUTS</span><h2>Reference media</h2></div>
+                <span class="panel-index">C</span>
+              </div>
+              <div id="referenceInputs"></div>
+            </section>
+
+            <section class="panel parameters-panel">
+              <div class="panel-heading compact">
+                <div><span class="eyebrow">04 / PARAMETERS</span><h2>Generation</h2></div>
+                <span class="panel-index">D</span>
+              </div>
+              <div class="form-grid two-col">
+                <div class="field"><label class="field-label" for="widthInput">Width</label><input id="widthInput" type="number" min="32" max="8192" step="32"></div>
+                <div class="field"><label class="field-label" for="heightInput">Height</label><input id="heightInput" type="number" min="32" max="8192" step="32"></div>
+              </div>
+              <div class="aspect-row" id="aspectRow"></div>
+              <div class="form-grid two-col video-only">
+                <div class="field"><label class="field-label" for="durationInput">Duration <span class="unit">sec</span></label><input id="durationInput" type="number" min="0.21" max="42.5" step="0.1"></div>
+                <div class="field"><label class="field-label" for="fpsInput">Frame rate</label><input id="fpsInput" type="number" min="1" max="60" step="1"></div>
+              </div>
+              <div class="frame-readout video-only" id="frameReadout"></div>
+              <div class="form-grid two-col">
+                <div class="field"><label class="field-label" for="stepsInput">Steps</label><input id="stepsInput" type="number" min="1" max="100" step="1"></div>
+                <div class="field"><label class="field-label" for="cfgInput">CFG</label><input id="cfgInput" type="number" min="0" max="100" step="0.1"></div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="samplerInput">Sampler</label>
+                <div class="select-wrap"><select id="samplerInput"></select><svg class="icon select-chevron"><use href="#i-chevron"/></svg></div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="schedulerInput">Scheduler</label>
+                <div class="select-wrap"><select id="schedulerInput"></select><svg class="icon select-chevron"><use href="#i-chevron"/></svg></div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="seedInput">Seed</label>
+                <div class="input-action"><input id="seedInput" type="number" min="0" max="18446744073709551615" step="1"><button class="icon-button" id="randomSeedButton" type="button" aria-label="Randomize seed"><svg class="icon"><use href="#i-random"/></svg></button></div>
+              </div>
+              <div class="field fusion-field hidden" id="fusionField">
+                <div class="switch-row"><div><label for="fusionToggle">Fusion Turbo</label><span>Use the Ref2VA Fusion LoRA switch path.</span></div><input id="fusionToggle" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></div>
+                <div class="select-wrap fusion-steps"><select id="fusionStepsInput" aria-label="Fusion steps"><option value="4">4-step Fusion</option><option value="8">8-step Fusion</option></select><svg class="icon select-chevron"><use href="#i-chevron"/></svg></div>
+              </div>
+              <details class="advanced">
+                <summary><svg class="icon"><use href="#i-settings"/></svg>Advanced controls<svg class="icon summary-chevron"><use href="#i-chevron"/></svg></summary>
+                <div class="advanced-body">
+                  <div class="field"><label class="field-label" for="dtypeInput">Weight dtype</label><div class="select-wrap"><select id="dtypeInput"></select><svg class="icon select-chevron"><use href="#i-chevron"/></svg></div></div>
+                  <div class="form-grid two-col">
+                    <div class="field"><label class="field-label" for="vramInput">VRAM budget <span class="unit">MB</span></label><input id="vramInput" type="number" min="0" max="262144" step="256"></div>
+                    <div class="field"><label class="field-label" for="ramInput">RAM budget <span class="unit">MB</span></label><input id="ramInput" type="number" min="0" max="262144" step="256"></div>
+                  </div>
+                  <div class="field"><label class="field-label" for="loraInput">Pipeline LoRA</label><div class="select-wrap"><select id="loraInput"></select><svg class="icon select-chevron"><use href="#i-chevron"/></svg></div></div>
+                  <div class="form-grid two-col">
+                    <div class="field"><label class="field-label" for="loraStrengthInput">LoRA strength</label><input id="loraStrengthInput" type="number" min="-100" max="100" step="0.01"></div>
+                    <div class="field"><label class="field-label" for="denoiseInput">Denoise</label><input id="denoiseInput" type="number" min="0" max="1" step="0.01"></div>
+                  </div>
+                  <div class="switch-row"><div><label for="prefetchToggle">Page-cache prefetch</label><span>Warm the next streamed block on a worker thread.</span></div><input id="prefetchToggle" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span></div>
+                  <div class="switch-row"><div><label for="pinToggle">Pin small modules</label><span>Keep embeddings and norms resident when possible.</span></div><input id="pinToggle" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span></div>
+                  <div class="switch-row"><div><label for="verboseToggle">Verbose stream logs</label><span>Include block residency and cache activity.</span></div><input id="verboseToggle" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></div>
+                  <div class="field"><label class="field-label" for="outputPrefixInput">Output prefix</label><input id="outputPrefixInput" type="text" maxlength="160" spellcheck="false"></div>
+                </div>
+              </details>
+            </section>
+
+            <div class="run-dock">
+              <button class="button button-primary" id="generateButton" type="button"><svg class="icon"><use href="#i-play"/></svg><span>Generate</span><kbd>Ctrl ↵</kbd></button>
+              <button class="button button-secondary" id="queueButton" type="button"><svg class="icon"><use href="#i-queue"/></svg>Queue</button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="stage-column">
+          <section class="stage-toolbar">
+            <div><span class="eyebrow">LIVE WORKSPACE</span><h2 id="stageTitle">Text to Video</h2></div>
+            <div class="stage-actions">
+              <span class="status-pill is-idle" id="jobStatusPill"><svg class="icon"><use href="#i-clock"/></svg><span>IDLE</span></span>
+              <button class="icon-button" id="configureMobileButton" type="button" aria-label="Jump to configuration"><svg class="icon"><use href="#i-settings"/></svg></button>
+            </div>
+          </section>
+
+          <section class="preview-panel panel" id="previewPanel" aria-label="Media preview">
+            <div class="preview-toolbar">
+              <div class="tabs" role="tablist" aria-label="Preview mode">
+                <button class="tab is-active" type="button" role="tab" aria-selected="true" data-preview="output">Output</button>
+                <button class="tab" type="button" role="tab" aria-selected="false" data-preview="input">Input</button>
+                <button class="tab" type="button" role="tab" aria-selected="false" data-preview="compare" id="compareTab" disabled>Compare</button>
+              </div>
+              <div class="preview-tools">
+                <span class="preview-badge" id="previewBadge">READY</span>
+                <a class="icon-button" id="downloadOutputButton" aria-label="Download output" title="Download" hidden><svg class="icon"><use href="#i-download"/></svg></a>
+                <a class="icon-button" id="openOutputButton" aria-label="Open output in new tab" title="Open" hidden><svg class="icon"><use href="#i-arrow"/></svg></a>
+                <button class="icon-button" id="fullscreenButton" type="button" aria-label="Fullscreen preview" title="Fullscreen"><svg class="icon"><use href="#i-expand"/></svg></button>
+              </div>
+            </div>
+            <div class="preview-surface" id="previewSurface">
+              <div class="idle-state" id="idleState">
+                <div class="idle-copy"><span class="eyebrow">WEELLM / STREAM CORE</span><h3>Ready for generation</h3><p>Configure a pipeline, add references if needed, then send it to the queue.</p></div>
+              </div>
+              <div class="media-layer" id="mediaLayer" hidden></div>
+              <div class="compare-layer" id="compareLayer" hidden>
+                <img id="compareBase" alt="Generated output">
+                <div class="compare-overlay" id="compareOverlay"><img id="compareInput" alt="Input reference"></div>
+                <div class="compare-handle" id="compareHandle"><span></span></div>
+                <input class="compare-range" id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before and after comparison">
+              </div>
+              <span class="corner corner-tl"></span><span class="corner corner-tr"></span><span class="corner corner-bl"></span><span class="corner corner-br"></span>
+              <div class="live-indicator" id="liveIndicator" hidden><span></span>LIVE PREVIEW</div>
+            </div>
+            <div class="preview-meta" id="previewMeta"><span>NO OUTPUT</span><span>—</span><span>—</span></div>
+          </section>
+
+          <section class="panel pipeline-status-panel" aria-label="Pipeline progress">
+            <div class="status-heading">
+              <div><span class="eyebrow">EXECUTION TELEMETRY</span><h3>Pipeline progress</h3></div>
+              <div class="progress-numbers"><strong id="progressPercent">0%</strong><span id="progressStep">STANDBY</span></div>
+            </div>
+            <div class="master-progress" role="progressbar" aria-label="Overall generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="masterProgress"><span id="masterProgressFill"></span><i></i><i></i><i></i><i></i></div>
+            <div class="stage-list" id="stageList"></div>
+            <div class="status-footer"><span id="currentNodeText">Waiting for a queued prompt</span><span id="etaText">ETA —</span></div>
+          </section>
+
+          <section class="panel log-panel is-collapsed" id="logPanel" aria-label="Output logs">
+            <div class="log-toolbar">
+              <div class="log-title"><svg class="icon"><use href="#i-terminal"/></svg><h3>Output logs</h3><span class="count-badge" id="logCount">0</span></div>
+              <div class="log-actions">
+                <div class="log-search"><svg class="icon"><use href="#i-search"/></svg><input id="logSearch" type="search" placeholder="Filter logs" aria-label="Filter logs"></div>
+                <select id="logLevel" aria-label="Log level"><option value="all">All levels</option><option value="info">Info</option><option value="warn">Warnings</option><option value="error">Errors</option></select>
+                <label class="follow-toggle"><input id="logFollow" type="checkbox" checked><span>Follow</span></label>
+                <button class="icon-button" id="copyLogsButton" type="button" aria-label="Copy logs" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button>
+                <button class="icon-button" id="downloadLogsButton" type="button" aria-label="Download logs" title="Download"><svg class="icon"><use href="#i-download"/></svg></button>
+                <button class="icon-button" id="clearLogsButton" type="button" aria-label="Clear logs" title="Clear"><svg class="icon"><use href="#i-trash"/></svg></button>
+                <button class="icon-button log-collapse" id="collapseLogsButton" type="button" aria-label="Expand logs" aria-expanded="false"><svg class="icon"><use href="#i-chevron"/></svg></button>
+              </div>
+            </div>
+            <div class="log-output" id="logOutput" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <div class="log-empty" id="logEmpty">Listening to the ComfyUI output stream…</div>
+          </section>
+        </div>
+
+        <aside class="telemetry-rail" aria-label="Resources and queue">
+          <section class="panel resource-panel">
+            <div class="panel-heading compact"><div><span class="eyebrow">SYSTEM / LIVE</span><h2>Resources</h2></div><span class="live-label"><i></i>LIVE</span></div>
+            <div class="resource-chart"><svg viewBox="0 0 260 72" preserveAspectRatio="none" aria-label="CPU and RAM history"><path class="chart-grid" d="M0 18h260M0 36h260M0 54h260"/><polyline id="ramChartLine" class="chart-line ram" points=""/><polyline id="cpuChartLine" class="chart-line cpu" points=""/></svg></div>
+            <div class="chart-legend"><span><i class="legend-cpu"></i>CPU</span><span><i class="legend-ram"></i>RAM</span><span id="sampleCount">0 samples</span></div>
+            <div class="meter-block"><div class="meter-label"><span><svg class="icon"><use href="#i-cpu"/></svg>CPU</span><strong id="cpuValue">—</strong></div><div class="meter"><span id="cpuBar"></span></div><small id="cpuMeta">Initializing…</small></div>
+            <div class="meter-block"><div class="meter-label"><span><svg class="icon"><use href="#i-memory"/></svg>System RAM</span><strong id="ramValue">—</strong></div><div class="meter"><span id="ramBar"></span></div><small id="ramMeta">Initializing…</small></div>
+            <div class="meter-block"><div class="meter-label"><span><svg class="icon"><use href="#i-gpu"/></svg>GPU / VRAM</span><strong id="gpuValue">CPU</strong></div><div class="meter"><span id="gpuBar"></span></div><small id="gpuMeta">No CUDA device exposed</small></div>
+            <div class="resource-footer"><span>PROCESS RSS <strong id="processRss">—</strong></span><span>UPTIME <strong id="uptimeValue">—</strong></span></div>
+          </section>
+
+          <section class="panel stream-panel">
+            <div class="panel-heading compact"><div><span class="eyebrow">WEELLM CORE</span><h2>Stream cache</h2></div><svg class="icon muted-icon"><use href="#i-layers"/></svg></div>
+            <div id="streamSummary" class="stream-empty">No streamed runtimes loaded.</div>
+            <div id="streamRuntimes"></div>
+          </section>
+
+          <section class="panel queue-panel">
+            <div class="panel-heading compact"><div><span class="eyebrow">JOB CONTROL</span><h2>Queue</h2></div><span class="count-badge" id="queueCount">0</span></div>
+            <div class="queue-list" id="queueList"><div class="queue-empty">No jobs in this session.</div></div>
+            <button class="button button-quiet full-width hidden" id="cancelJobButton" type="button"><svg class="icon"><use href="#i-stop"/></svg>Cancel active job</button>
+          </section>
+
+          <section class="panel manifest-panel">
+            <div class="panel-heading compact"><div><span class="eyebrow">RUN MANIFEST</span><h2>Configuration</h2></div><svg class="icon muted-icon"><use href="#i-cube"/></svg></div>
+            <dl class="manifest" id="manifest"></dl>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view view-outputs" id="outputsView" aria-label="Output library" hidden>
+      <div class="library-page">
+        <div class="library-heading"><div><span class="eyebrow">LOCAL ARCHIVE</span><h1>Outputs</h1><p>Media saved by this ComfyUI instance.</p></div><button class="button button-secondary" id="refreshOutputsButton" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="library-toolbar"><div class="tabs" id="outputFilters" role="group" aria-label="Output type filter"><button class="tab is-active" type="button" data-filter="all">All</button><button class="tab" type="button" data-filter="image">Images</button><button class="tab" type="button" data-filter="video">Videos</button></div><div class="library-search"><svg class="icon"><use href="#i-search"/></svg><input id="outputSearch" type="search" placeholder="Search filenames or folders" aria-label="Search outputs"></div></div>
+        <div class="media-grid" id="outputGrid"></div>
+        <div class="library-empty" id="outputEmpty">No saved media found.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar"><span><i class="status-dot" id="wsDot"></i><span id="wsStatus">WEBSOCKET CONNECTING</span></span><span id="queueStatus">QUEUE 0</span><span id="deviceStatus">DEVICE —</span><span class="statusbar-spacer"></span><span id="versionStatus">WEELLM STREAM</span><span>LOCAL ONLY</span></footer>
+
+  <dialog class="modal library-modal" id="libraryDialog" aria-labelledby="libraryTitle">
+    <div class="modal-header"><div><span class="eyebrow">LOCAL MEDIA</span><h2 id="libraryTitle">Choose a reference</h2></div><button class="icon-button" type="button" data-close-dialog="libraryDialog" aria-label="Close library"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="modal-toolbar"><div class="tabs" id="libraryTabs"><button class="tab is-active" type="button" data-library="input">Inputs</button><button class="tab" type="button" data-library="output">Outputs</button></div><div class="library-search"><svg class="icon"><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="Search media" aria-label="Search media"></div></div>
+    <div class="media-grid modal-media-grid" id="libraryGrid"></div>
+    <div class="library-empty" id="libraryEmpty">No media found.</div>
+  </dialog>
+
+  <dialog class="modal help-modal" id="helpDialog" aria-labelledby="helpTitle">
+    <div class="modal-header"><div><span class="eyebrow">OPERATOR GUIDE</span><h2 id="helpTitle">WeeLLM Stream</h2></div><button class="icon-button" type="button" data-close-dialog="helpDialog" aria-label="Close help"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="help-body">
+      <p>This console builds the bundled H3 and H3 Image workflow graphs and submits them to the native ComfyUI queue. Progress, logs, previews and outputs come from the running server.</p>
+      <div class="help-grid"><div><h3>Keyboard</h3><dl><dt>Ctrl / ⌘ + Enter</dt><dd>Generate or queue another run</dd><dt>Ctrl / ⌘ + `</dt><dd>Collapse or expand logs</dd><dt>Esc</dt><dd>Close a dialog</dd></dl></div><div><h3>Pipeline notes</h3><p>H3 Image currently ships as image edit / image-to-image. Turbo and Fusion modes appear only when their custom nodes and LoRAs are installed. CPU servers expose the interface, but WeeLLM weight streaming requires CUDA.</p></div></div>
+      <div class="help-shortcuts"><span><kbd>01</kbd> Configure</span><span><kbd>02</kbd> Direct</span><span><kbd>03</kbd> Reference</span><span><kbd>04</kbd> Generate</span></div>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <div class="loading-screen" id="loadingScreen"><div class="loading-mark"><svg class="icon"><use href="#i-logo"/></svg></div><span>INITIALIZING STREAM CORE</span><div class="loading-line"><i></i></div></div>
+</body>
+</html>
