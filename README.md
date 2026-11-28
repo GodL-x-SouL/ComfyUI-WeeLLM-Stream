@@ -123,7 +123,10 @@ negative prompt — put everything in the positive prompt. Typical uses:
   compute. The worker never touches CUDA or swaps module weights: doing
   either while the main thread samples corrupts tensors on the current
   torch 2.14 + aimdo stack (a conv3d later saw an activation as an
-  inference tensor and crashed).
+  inference tensor and crashed). Once the kernel page cache passes
+  `max(1 GB, 25% of RAM)`, each block's just-consumed source pages are
+  released back to the OS, so host RAM stays flat on small hosts; hosts
+  with RAM to spare keep the cross-step cache instead.
 * `weight_dtype = fp16` in the bundled workflows. The H3 loader also selects
   FP16 automatically for `default` on CUDA devices without native BF16 support,
   including the T4.
