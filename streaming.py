@@ -41,7 +41,7 @@ _SD_PREFIXES = ("model.diffusion_model.", "diffusion_model.", "model.")
 class StreamUnit:
     __slots__ = (
         "name", "module", "param_keys", "nbytes", "is_block", "pinned",
-        "state", "event", "done", "cpu_kind", "quant_snapshot", "quant_file",
+        "state", "done", "cpu_kind", "quant_snapshot", "quant_file",
     )
 
     def __init__(self, name, module, is_block):
@@ -56,7 +56,6 @@ class StreamUnit:
         self.is_block = is_block
         self.pinned = False
         self.state = "offload"
-        self.event = None
         self.done = None
         self.cpu_kind = "none"
         self.quant_snapshot = None
@@ -206,7 +205,6 @@ class StreamRuntime:
 
         self._resident = set()
         self._lru = collections.OrderedDict()
-        self._prefetched = set()
         self._resident_bytes = 0
         self._cpu_heap_bytes = 0
         self._cpu_file_bytes = 0
@@ -223,7 +221,6 @@ class StreamRuntime:
         self._stop = threading.Event()
         self._queue = queue.Queue(maxsize=2)
         self._thread = None
-        self._stream = None
         self._hooks = []
         self._installed = False
         _RUNTIMES.add(self)
@@ -287,7 +284,7 @@ class StreamRuntime:
 
         for unit in units:
             if unit.pinned:
-                self._load_unit(unit, stream=None)
+                self._load_unit(unit)
 
         LOG.info(
             "WeeLLM stream: %d units, VRAM budget %.0f MB, RAM file-backed %.0f MB / "
@@ -535,14 +532,6 @@ class StreamRuntime:
             self._hooks.append(unit.module.register_forward_hook(post_hook))
 
     # --------------------------------------------------------------- residency
-    def _sync_unit(self, unit):
-        # Copies issued on the prefetch stream must be ordered before any
-        # default-stream read (forward or eviction) of this unit.
-        if unit.event is None:
-            return
-        torch.cuda.current_stream(self.device).wait_event(unit.event)
-        unit.event = None
-
     def _ensure(self, unit):
         if unit.pinned:
             return
@@ -551,13 +540,9 @@ class StreamRuntime:
                 resident = unit.name in self._resident
                 pending = unit.done
             if resident:
-                self._sync_unit(unit)
                 with self._lock:
                     self._lru.move_to_end(unit.name)
-                    was_prefetched = unit.name in self._prefetched
-                    self._prefetched.discard(unit.name)
-                    if not was_prefetched:
-                        self._hits += 1
+                    self._hits += 1
                 return
             if pending is not None:
                 pending.wait()
@@ -568,12 +553,11 @@ class StreamRuntime:
             # budget and the post-hook does not have to evict a prefetched
             # block. The current block is protected by _current_name.
             self._evict_for(unit.nbytes, protect={unit.name})
-            self._load_unit(unit, stream=None)
-            self._sync_unit(unit)
+            self._load_unit(unit)
             return
         raise RuntimeError(f"WeeLLM stream: could not materialize block {unit.name}")
 
-    def _load_unit(self, unit, stream=None):
+    def _load_unit(self, unit):
         with self._load_lock:
             with self._lock:
                 if unit.name in self._resident:
@@ -582,15 +566,8 @@ class StreamRuntime:
 
             ok = False
             try:
-                context = (
-                    torch.cuda.stream(stream) if stream is not None
-                    else contextlib.nullcontext()
-                )
-                with context:
-                    self._apply_patches(unit)
-                    _move_module_to_device(unit.module, self.device)
-                    if stream is not None:
-                        unit.event = stream.record_event()
+                self._apply_patches(unit)
+                _move_module_to_device(unit.module, self.device)
                 ok = True
             finally:
                 with self._lock:
@@ -623,14 +600,12 @@ class StreamRuntime:
                     return 0
                 self._resident.discard(unit.name)
                 self._lru.pop(unit.name, None)
-                self._prefetched.discard(unit.name)
                 unit.state = "evicting"
             restored = False
             try:
-                self._sync_unit(unit)
                 # A forward returns after launching kernels, not after they
                 # finish. Wait for the queued work before restoring the CPU
-                # weights, otherwise the prefetch stream could reuse the freed
+                # weights, otherwise the later copy could reuse the freed
                 # VRAM while those kernels are still reading it.
                 if _is_cuda(self.device):
                     torch.cuda.current_stream(self.device).synchronize()
@@ -734,7 +709,6 @@ class StreamRuntime:
                 if u.pinned or u.name in self._resident
             ]
             for unit in targets:
-                self._sync_unit(unit)
                 self._restore_patched(unit)
             if targets:
                 for unit in targets:
@@ -850,32 +824,34 @@ class StreamRuntime:
                 continue
             try:
                 with self._lock:
-                    if unit.name in self._resident or unit.done is not None:
+                    if unit.name in self._resident:
                         continue
-                    if self._resident_bytes > self.budget:
-                        # The post-hook will evict the block that just ran.
-                        # Do not evict the stable prefix to make room.
-                        continue
-                    # This block still costs a disk read; count it as a cache
-                    # miss so the forward log shows the real prefix hit rate.
-                    self._prefetched.add(unit.name)
-                    self._misses += 1
-                with torch.cuda.device(self.device):
-                    # The side CUDA stream is deliberately not used here. Copying
-                    # weights on a second stream while the main thread samples
-                    # corrupts tensor metadata on the torch 2.14 + aimdo stack
-                    # (a later conv3d read an activation as an inference tensor
-                    # on a 16 GB T4). The blocking CPU->CUDA copy still reads
-                    # the unpinned source - and pages it in from disk - during
-                    # this call, so the disk read keeps overlapping the current
-                    # block's compute; only the short GPU write serializes onto
-                    # the default stream.
-                    self._load_unit(unit, stream=None)
+                self._warm_unit(unit)
                 if self.verbose:
-                    LOG.info("WeeLLM stream: prefetched %s (%.0f MB)",
+                    LOG.info("WeeLLM stream: warmed page cache for %s (%.0f MB)",
                              unit.name, unit.nbytes / 2**20)
             except Exception:
                 LOG.exception("WeeLLM stream: prefetch failed for %s", unit.name)
+
+    def _warm_unit(self, unit):
+        """Read a file-backed unit's source pages into the OS page cache.
+
+        The prefetch thread must not touch CUDA or swap module parameters:
+        doing either while the main thread samples corrupts tensors on the
+        torch 2.14 + aimdo stack (a later conv3d saw an activation as an
+        inference tensor and crashed on a 16 GB T4). Reading the mmap-backed
+        sources here keeps the expensive disk read ahead of the forward
+        instead; the main thread's load then copies from the page cache
+        rather than the drive.
+        """
+        if self.sd is None:
+            return
+        for key in unit.param_keys:
+            source = self._sd_tensor(key)
+            if not torch.is_tensor(source) or source.device.type != "cpu":
+                return
+            flat = source.view(-1)
+            flat[::max(1, 4096 // source.element_size())].sum()
 
     # ------------------------------------------------------------------- close
     def close(self):
@@ -914,7 +890,6 @@ class StreamRuntime:
             self._synced_uuid = None
             self._resident.clear()
             self._lru.clear()
-            self._prefetched.clear()
             self._resident_bytes = 0
             self._cpu_heap_bytes = 0
             self._cpu_file_bytes = 0
