@@ -20,8 +20,11 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import ctypes
 import gc
 import logging
+import mmap
+import os
 import queue
 import threading
 import time
@@ -148,6 +151,54 @@ def _move_module_to_device(module, device):
                 module._buffers[name] = buf.to(device=device)
         return
     module._apply(lambda tensor: tensor.to(device=device), recurse=False)
+
+
+def _proc_meminfo():
+    """(page_cache_bytes, total_bytes) from /proc/meminfo, or None."""
+    try:
+        cached = total = None
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("Cached:"):
+                    cached = int(line.split()[1]) * 1024
+                elif line.startswith("Shmem:"):
+                    cached -= int(line.split()[1]) * 1024
+                elif line.startswith("MemTotal:"):
+                    total = int(line.split()[1]) * 1024
+        if cached is not None and total is not None and cached > 0:
+            return cached, total
+    except Exception:
+        pass
+    return None
+
+
+def _madvise_dontneed(tensor):
+    """Release a file-backed tensor's cached pages back to the OS.
+
+    Only ever called on tensors that carry a TensorFileSlice, i.e. pages of a
+    real file mapping: MADV_DONTNEED drops the clean pages and they fault back
+    in from the file on the next access. Anonymous (heap) memory must never be
+    advised, or its contents would be lost.
+    """
+    if not hasattr(os, "sysconf") or not hasattr(mmap, "MADV_DONTNEED"):
+        return
+    info = getattr(tensor.untyped_storage(), "_comfy_tensor_file_slice", None)
+    if info is None:
+        return
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        addr = tensor.data_ptr()
+        nbytes = tensor.numel() * tensor.element_size()
+        if not addr or not nbytes:
+            return
+        page = os.sysconf("SC_PAGESIZE")
+        start = addr - (addr % page)
+        end = addr + nbytes + page - 1
+        end -= end % page
+        libc.madvise(ctypes.c_void_p(start), ctypes.c_size_t(end - start),
+                     mmap.MADV_DONTNEED)
+    except Exception:
+        pass
 
 
 _RUNTIMES = weakref.WeakSet()
@@ -569,6 +620,7 @@ class StreamRuntime:
             try:
                 self._apply_patches(unit)
                 _move_module_to_device(unit.module, self.device)
+                self._drop_source_pages(unit)
                 ok = True
             finally:
                 with self._lock:
@@ -853,6 +905,30 @@ class StreamRuntime:
                 return
             flat = source.view(-1)
             flat[::max(1, 4096 // source.element_size())].sum()
+
+    def _drop_source_pages(self, unit):
+        """Release a loaded unit's consumed source pages under RAM pressure.
+
+        Every block streamed from its source file leaves those pages in the
+        kernel page cache; on small hosts the cache grows to hold the whole
+        checkpoint while, as the per-step timing shows on a Drive-backed T4,
+        the cache is evicted anyway before the next step could reuse it. Once
+        the page cache passes the cap, MADV_DONTNEED the block's just-read
+        pages so host RAM stays flat. Hosts with RAM to spare never hit the
+        cap and keep the cross-step cache benefit.
+        """
+        mem = _proc_meminfo()
+        if mem is None:
+            return
+        cached, total = mem
+        if cached <= max(2**30, total // 4):
+            return
+        if self.sd is None:
+            return
+        for key in unit.param_keys:
+            source = self._sd_tensor(key)
+            if torch.is_tensor(source) and source.device.type == "cpu":
+                _madvise_dontneed(source)
 
     # ------------------------------------------------------------------- close
     def close(self):
